@@ -7,7 +7,22 @@
   </header>
   <div class="book-toolbar">
     <p>Do original para <strong>{{ .Book.TargetLanguage }}</strong><span> · capítulo a capítulo</span></p>
-    <div id="book-actions" class="book-actions">{{ .ActionsHTML }}</div>
+    <div class="book-toolbar-actions">
+      <div id="book-actions" class="book-actions">{{ .ActionsHTML }}</div>
+      <div id="book-delete" amarra-hook="dialog" class="book-delete">
+        <button type="button" class="button button-secondary" data-amarra-dialog-open>Excluir</button>
+        <dialog data-amarra-dialog-target class="confirm-dialog" aria-labelledby="delete-book-title">
+          <p class="eyebrow">EXCLUIR TRADUÇÃO</p>
+          <h2 id="delete-book-title">Tem certeza?</h2>
+          <p>Isto apaga <strong>{{ .Book.Title }}</strong>, os capítulos e o EPUB original. Não dá para desfazer.</p>
+          <form action="/books/{{ .Book.ID }}/delete" method="post" class="confirm-dialog-actions">
+            {{ csrfField .CSRFToken }}
+            <button type="button" class="button button-secondary" data-amarra-dialog-close>Cancelar</button>
+            <button type="submit" class="button button-danger">Excluir tradução</button>
+          </form>
+        </dialog>
+      </div>
+    </div>
   </div>
   <div id="book-progress" class="translation-progress">{{ .ProgressHTML }}</div>
   <p class="download-note">Você já pode baixar o livro. Os capítulos ainda não traduzidos permanecem no idioma original.</p>

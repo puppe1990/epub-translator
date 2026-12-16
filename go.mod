@@ -4,7 +4,7 @@ go 1.26.4
 
 require (
 	github.com/microcosm-cc/bluemonday v1.0.27
-	github.com/puppe1990/amarra-cais v0.25.1
+	github.com/puppe1990/amarra-cais v0.29.3
 	github.com/tiktoken-go/tokenizer v0.10.0
 	golang.org/x/net v0.55.0
 	modernc.org/sqlite v1.53.0

@@ -9,18 +9,46 @@
 }
 .library-row {
   display: grid;
-  grid-template-columns: 48px minmax(0, 1fr) 140px 100px 22px;
-  align-items: center;
-  gap: 20px;
-  padding: 22px;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: stretch;
   border-bottom: 1px solid var(--line);
-  transition: background 150ms;
 }
 .library-row:last-child {
   border-bottom: 0;
 }
-.library-row:hover {
+.library-main {
+  display: grid;
+  grid-template-columns: 48px minmax(0, 1fr) 140px 100px 22px;
+  align-items: center;
+  gap: 20px;
+  padding: 22px;
+  min-width: 0;
+  transition: background 150ms;
+}
+.library-row:hover .library-main {
   background: rgb(var(--amarra-tide) / 0.35);
+}
+.library-delete {
+  display: flex;
+  align-items: center;
+  padding: 0 18px 0 0;
+}
+.library-delete-open {
+  appearance: none;
+  border: 0;
+  background: transparent;
+  color: var(--muted);
+  font: inherit;
+  font-size: 11px;
+  font-weight: 550;
+  cursor: pointer;
+  padding: 8px 4px;
+}
+.library-delete-open:hover,
+.library-delete-open:focus-visible {
+  color: #9b3f32;
+  text-decoration: underline;
+  text-underline-offset: 4px;
 }
 .mini-cover {
   width: 45px;
@@ -231,7 +259,7 @@ progress::-moz-progress-bar {
   .upload-actions .button {
     width: 100%;
   }
-  .library-row {
+  .library-main {
     grid-template-columns: 45px minmax(0, 1fr) 110px 90px;
     gap: 14px;
   }
@@ -255,7 +283,7 @@ progress::-moz-progress-bar {
   .library-progress {
     display: none;
   }
-  .library-row {
+  .library-main {
     grid-template-columns: 45px minmax(0, 1fr) 90px;
   }
   .book-toolbar {
@@ -288,7 +316,7 @@ progress::-moz-progress-bar {
   .library-section {
     margin-top: 30px;
   }
-  .library-row {
+  .library-main {
     grid-template-columns: 38px minmax(0, 1fr);
     gap: 12px;
     padding: 18px;
@@ -298,8 +326,12 @@ progress::-moz-progress-bar {
     height: 52px;
     grid-row: 1 / 3;
   }
-  .library-row > .status-chip {
+  .library-main > .status-chip {
     grid-column: 2;
+  }
+  .library-delete {
+    align-items: start;
+    padding-top: 18px;
   }
   .library-book > strong {
     font-size: 12px;
@@ -333,10 +365,17 @@ progress::-moz-progress-bar {
     margin-top: 22px;
     gap: 12px;
   }
-  .book-actions {
+  .book-toolbar-actions,
+  .book-actions,
+  .book-delete {
     width: 100%;
+  }
+  .book-actions {
     display: grid;
     grid-template-columns: 1fr 1fr;
+  }
+  .book-delete .button {
+    width: 100%;
   }
   .book-actions .button {
     width: 100%;

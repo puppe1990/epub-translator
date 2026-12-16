@@ -7,10 +7,21 @@ const { test } = require("node:test");
 function shippedStream() {
   const bundle = fs.readFileSync(path.join(__dirname, "../web/static/js/amarra.js"), "utf8");
   // Exercise the actual shipped client without booting its browser shell.
-  const exposed = bundle.replace(
+  // Unminified IIFE (≤0.25) exposes stream_exports before boot(); the 0.29
+  // minified IIFE exports connect on the stream module object.
+  let exposed = bundle.replace(
     "  function boot() {",
     "  globalThis.testStream = stream_exports;\n  function boot() {"
   );
+  if (!exposed.includes("globalThis.testStream")) {
+    exposed = bundle.replace(
+      /_\((\w+),\{applyOp:\(\)=>\w+,connect:\(\)=>\w+,isStreamResponse:\(\)=>\w+,parseSSE:\(\)=>\w+,start:\(\)=>\w+\}\);/,
+      (m, name) => `globalThis.testStream=${name};${m}`
+    );
+  }
+  if (!exposed.includes("globalThis.testStream")) {
+    throw new Error("could not expose stream exports from web/static/js/amarra.js");
+  }
   const sandbox = {};
   vm.runInNewContext(exposed, sandbox);
   return sandbox.testStream;
@@ -25,6 +36,11 @@ class FakeEventSource {
     this.listeners.get(kind)({ lastEventId, data });
   }
 }
+
+test("vendored amarra.js still maps MessageEvent.lastEventId onto the morph target", () => {
+  const bundle = fs.readFileSync(path.join(__dirname, "../web/static/js/amarra.js"), "utf8");
+  assert.match(bundle, /lastEventId/);
+});
 
 test("SSE updates each target named in lastEventId", () => {
   const targets = new Map(

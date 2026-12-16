@@ -32,6 +32,7 @@ func registerRoutes(r *cais.Router, deps Deps, cfg cais.Config) {
 	r.Get("/books/{id}/cover", require(cais.IntParam("id", books.Cover)))
 	r.Post("/books/{id}/retry", require(cais.IntParam("id", books.Retry)))
 	r.Post("/books/{id}/pause", require(cais.IntParam("id", books.Pause)))
+	r.Post("/books/{id}/delete", require(cais.IntParam("id", books.Delete)))
 	r.Post("/books/{id}/chapters/{chapterID}/retry", require(books.RetryChapter))
 	r.Get("/books/{id}/chapters/{chapterID}/preview", require(books.Preview))
 	r.Get("/books/{id}/download", require(cais.IntParam("id", books.Download)))

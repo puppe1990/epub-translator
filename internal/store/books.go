@@ -82,6 +82,21 @@ func (s *SQLiteStore) FindBook(id int64) (models.Book, error) {
 	return scanBook(rows)
 }
 
+func (s *SQLiteStore) DeleteBook(id int64) error {
+	result, err := s.db.Exec(`DELETE FROM books WHERE id = ?`, id)
+	if err != nil {
+		return fmt.Errorf("apagar livro: %w", err)
+	}
+	n, err := result.RowsAffected()
+	if err != nil {
+		return fmt.Errorf("apagar livro: %w", err)
+	}
+	if n == 0 {
+		return fmt.Errorf("livro %d: %w", id, ErrBookNotFound)
+	}
+	return nil
+}
+
 type rowScanner interface {
 	Scan(dest ...any) error
 }
