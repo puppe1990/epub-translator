@@ -37,6 +37,13 @@
   border-color: rgb(var(--amarra-copper) / 0.45);
   background: var(--accent-soft);
 }
+.button-danger {
+  color: #f6f0e8;
+  background: #9b3f32;
+}
+.button-danger:hover {
+  filter: brightness(1.08);
+}
 .button:active {
   transform: translateY(1px);
 }

@@ -11,15 +11,29 @@ function shippedKitContent() {
       stdio: ["ignore", "pipe", "ignore"],
     });
     const dir = out.trim().replace(/\\/g, "/");
-    return dir ? [dir + "/pkg/amarra/view/components/**/*.html"] : [];
-  } catch {
+    if (!dir) {
+      console.warn(
+        "amarra-cais: shippedKitContent: empty module dir; kit-classes.txt still covers kit utilities. Run go mod download before npm run build (#391)."
+      );
+      return [];
+    }
+    return [dir + "/pkg/amarra/view/components/**/*.html"];
+  } catch (err) {
+    console.warn(
+      "amarra-cais: shippedKitContent: go list -m failed; kit-classes.txt still covers kit utilities. Run go mod download before npm run build (#391).",
+      err && err.message ? err.message : err
+    );
     return [];
   }
 }
 
 /** @type {import("tailwindcss").Config} */
 module.exports = {
-  content: ["./web/templates/**/*.html", ...shippedKitContent()],
+  content: [
+    "./web/templates/**/*.html",
+    "./web/static/css/kit-classes.txt",
+    ...shippedKitContent(),
+  ],
   safelist: [
     "cais-password-wrap",
     "cais-password-toggle",
@@ -48,6 +62,8 @@ module.exports = {
         copper: "rgb(var(--amarra-copper) / <alpha-value>)",
         tide: "rgb(var(--amarra-tide) / <alpha-value>)",
         coral: "rgb(var(--amarra-coral) / <alpha-value>)",
+        danger: "rgb(var(--amarra-danger) / <alpha-value>)",
+        success: "rgb(var(--amarra-success) / <alpha-value>)",
       },
       fontFamily: {
         sans: ["Avenir Next", "Segoe UI", "Helvetica Neue", "system-ui", "sans-serif"],

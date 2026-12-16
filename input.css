@@ -9,6 +9,8 @@
     --amarra-copper: 151 196 167;
     --amarra-tide: 32 46 40;
     --amarra-coral: 227 159 122;
+    --amarra-danger: 229 72 77;
+    --amarra-success: 76 195 138;
   }
   html.light {
     --amarra-ink: 246 247 242;
@@ -16,6 +18,8 @@
     --amarra-copper: 46 91 68;
     --amarra-tide: 232 237 227;
     --amarra-coral: 163 87 48;
+    --amarra-danger: 220 38 38;
+    --amarra-success: 22 163 74;
   }
 
   body {
@@ -40,7 +44,40 @@
   input:user-invalid,
   select:user-invalid,
   textarea:user-invalid {
-    border-color: rgb(220 38 38);
+    border-color: rgb(var(--amarra-danger));
+  }
+
+  /* Shared control kit: shipped components and Go form helpers share these. */
+  .amarra-label {
+    @apply mb-2 block text-sm text-foam/70;
+  }
+
+  .amarra-field {
+    @apply w-full rounded-lg border border-foam/15 bg-ink px-3 py-2 text-sm text-foam placeholder:text-foam/40 focus:border-copper/60 focus:outline-none focus:ring-2 focus:ring-copper/30;
+  }
+
+  .amarra-error {
+    @apply mt-2 text-[13px] leading-5 text-danger;
+  }
+
+  .amarra-btn {
+    @apply inline-flex h-9 flex-shrink-0 items-center justify-center gap-2 rounded-lg px-4 text-sm font-medium focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-copper focus-visible:ring-offset-2 focus-visible:ring-offset-ink disabled:pointer-events-none disabled:opacity-60;
+  }
+
+  .amarra-btn-primary {
+    @apply bg-copper text-ink hover:bg-copper/90 active:scale-[0.98];
+  }
+
+  .amarra-btn-secondary {
+    @apply border border-foam/15 bg-ink text-foam/80 hover:bg-foam/5 hover:text-foam active:scale-[0.98];
+  }
+
+  .amarra-btn-danger {
+    @apply bg-danger text-ink hover:bg-danger/90 active:scale-[0.98];
+  }
+
+  .amarra-btn-quiet {
+    @apply px-2 text-foam/60 hover:text-foam;
   }
 
   .cais-nav-icon {

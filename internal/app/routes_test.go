@@ -71,6 +71,7 @@ func TestRoutes_anonymousVisitorsGoToLogin(t *testing.T) {
 		{http.MethodGet, "/books/1/cover"},
 		{http.MethodGet, "/books/1/download"},
 		{http.MethodPost, "/books"},
+		{http.MethodPost, "/books/1/delete"},
 		{http.MethodPost, "/settings/password"},
 	}
 	for _, route := range protected {

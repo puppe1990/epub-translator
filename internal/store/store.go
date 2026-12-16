@@ -21,6 +21,7 @@ type Store interface {
 	CreateChapters(bookID int64, chapters []models.Chapter) error
 	ListBooks() ([]models.Book, error)
 	FindBook(id int64) (models.Book, error)
+	DeleteBook(id int64) error
 	ListChapters(bookID int64) ([]models.Chapter, error)
 	FindChapter(id int64) (models.Chapter, error)
 	PendingChapters(bookID int64) ([]models.Chapter, error)
