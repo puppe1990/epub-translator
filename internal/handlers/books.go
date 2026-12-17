@@ -57,12 +57,20 @@ func (h *BooksHandler) Index(w http.ResponseWriter, r *http.Request) {
 }
 
 func (h *BooksHandler) renderHome(w http.ResponseWriter, r *http.Request, books []bookView, errMsg string, status int) {
+	paged := paginateLibrary(books, r.URL.Query().Get("page"))
 	writeView(w, r, h.views, h.cfg, "app", "home", amarraData(r, h.site, map[string]any{
-		"Title":     "Traduzir EPUB",
-		"ActiveNav": "home",
-		"Books":     books,
-		"Languages": targetLanguages,
-		"Error":     errMsg,
+		"Title":      "Traduzir EPUB",
+		"ActiveNav":  "home",
+		"Books":      paged.Books,
+		"BookCount":  paged.BookCount,
+		"Page":       paged.Page,
+		"TotalPages": paged.TotalPages,
+		"HasPrev":    paged.HasPrev,
+		"HasNext":    paged.HasNext,
+		"PrevPage":   paged.PrevPage,
+		"NextPage":   paged.NextPage,
+		"Languages":  targetLanguages,
+		"Error":      errMsg,
 	}), status)
 }
 

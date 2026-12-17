@@ -2,7 +2,7 @@
 <section class="library-page">
   <header class="page-heading">
     <div><p class="eyebrow">SUA ESTANTE, SEM FRONTEIRAS</p><h1>Sua biblioteca<span class="heading-period">.</span></h1><p>Um novo idioma para as histórias que você quer ler.</p></div>
-    <span class="book-count">{{ len .Books }} {{ if eq (len .Books) 1 }}livro no estúdio{{ else }}livros no estúdio{{ end }}</span>
+    <span class="book-count">{{ .BookCount }} {{ if eq .BookCount 1 }}livro no estúdio{{ else }}livros no estúdio{{ end }}</span>
   </header>
   {{ if .Error }}<p class="notice notice-error" role="alert">{{ .Error }}</p>{{ end }}
   <section class="upload-studio" aria-labelledby="upload-heading">
@@ -37,7 +37,7 @@
   </section>
   <div class="upload-footnote"><span>Trabalha no servidor. Você pode fechar a aba.</span><a href="/settings">Configurar provedor {{ template "icon_arrow" . }}</a></div>
   <section class="library-section" aria-labelledby="library-heading">
-    <header class="section-heading"><h2 id="library-heading">Seus livros <span>{{ len .Books }}</span></h2><span class="muted">Da primeira página ao último capítulo.</span></header>
+    <header class="section-heading"><h2 id="library-heading">Seus livros <span>{{ .BookCount }}</span></h2><span class="muted">Da primeira página ao último capítulo.</span></header>
     {{ if .Books }}
     <div class="library-list">
       {{ range .Books }}
@@ -65,6 +65,21 @@
       </article>
       {{ end }}
     </div>
+    {{ if gt .TotalPages 1 }}
+    <nav class="library-pager" aria-label="Paginação da estante">
+      {{ if .HasPrev }}
+      <a href="/?page={{ .PrevPage }}" rel="prev">Anterior</a>
+      {{ else }}
+      <span class="library-pager-disabled">Anterior</span>
+      {{ end }}
+      <span class="library-pager-status">Página {{ .Page }} de {{ .TotalPages }}</span>
+      {{ if .HasNext }}
+      <a href="/?page={{ .NextPage }}" rel="next">Próxima</a>
+      {{ else }}
+      <span class="library-pager-disabled">Próxima</span>
+      {{ end }}
+    </nav>
+    {{ end }}
     {{ else }}
     <div class="library-empty"><span class="empty-book">{{ template "icon_book" . }}</span><h3>Sua próxima leitura começa aqui.</h3><p>Envie seu primeiro EPUB acima.<br />Seus livros e o progresso de cada tradução ficam nesta estante.</p></div>
     {{ end }}
