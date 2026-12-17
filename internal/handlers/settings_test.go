@@ -56,6 +56,39 @@ func TestSettingsShow_listsProvidersAndMasksKeys(t *testing.T) {
 	}
 }
 
+func TestSettingsShow_passwordFieldsHaveEyeToggle(t *testing.T) {
+	t.Setenv("TRANSLATE_API_KEY", "")
+	t.Setenv("OPENAI_API_KEY", "")
+	handler, _ := newSettingsHandler(t)
+
+	rr := httptest.NewRecorder()
+	handler.Show(rr, httptest.NewRequest(http.MethodGet, "/settings", nil))
+
+	if rr.Code != http.StatusOK {
+		t.Fatalf("status = %d", rr.Code)
+	}
+	page := rr.Body.String()
+	for _, want := range []string{
+		`class="cais-password-wrap"`,
+		`class="cais-password-toggle"`,
+		`amarra-hook="password"`,
+		`data-amarra-password-for="#key-nvidia"`,
+		`data-amarra-password-for="#key-openai"`,
+		`data-amarra-password-for="#key-gemini"`,
+		`data-amarra-password-for="#key-groq"`,
+		`data-amarra-password-for="#key-openrouter"`,
+		`data-amarra-password-for="#key-custom"`,
+		`data-amarra-password-for="#current-password"`,
+		`data-amarra-password-for="#new-password"`,
+		`data-amarra-password-for="#new-password-confirmation"`,
+		`aria-label="Mostrar senha"`,
+	} {
+		if !strings.Contains(page, want) {
+			t.Errorf("página de settings sem %q", want)
+		}
+	}
+}
+
 func TestSettingsShow_nvidiaModelSelectPreservesSavedModel(t *testing.T) {
 	for _, model := range []string{"minimaxai/minimax-m3.1-flash", "nvidia/nemotron-3.5-lightning-30b-a3b", "meu-modelo-nim"} {
 		t.Run(model, func(t *testing.T) {

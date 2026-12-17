@@ -76,6 +76,9 @@
   color: rgb(var(--amarra-foam));
   font-size: 12px;
 }
+.field .cais-password-wrap input {
+  padding-right: 2.5rem;
+}
 .field input::placeholder {
   color: var(--muted);
   font-size: 11px;
