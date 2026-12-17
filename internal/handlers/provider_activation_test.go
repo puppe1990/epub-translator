@@ -14,8 +14,10 @@ import (
 
 func TestSettingsShow_singleProviderSelectionMatchesEffectiveProvider(t *testing.T) {
 	handler, s := newSettingsHandler(t)
+	keys := map[string]string{}
 	for _, slug := range []string{"groq", "openrouter"} {
-		if err := s.SaveProvider(models.Provider{Slug: slug, APIKey: "chave-" + slug}); err != nil {
+		keys[slug] = fixtureSecret()
+		if err := s.SaveProvider(models.Provider{Slug: slug, APIKey: keys[slug]}); err != nil {
 			t.Fatal(err)
 		}
 	}
@@ -45,7 +47,7 @@ func TestSettingsShow_singleProviderSelectionMatchesEffectiveProvider(t *testing
 			t.Errorf("radios=%d, selecionados=%d; esperava 6 opções e só 1 selecionada", len(inputs), checked)
 		}
 		config, err := translator.Resolve(s)
-		if err != nil || config.APIKey != "chave-"+slug {
+		if err != nil || config.APIKey != keys[slug] {
 			t.Errorf("configuração efetiva não corresponde ao provedor %s: %v", slug, err)
 		}
 	}
@@ -56,7 +58,7 @@ func TestSelectProviderAcceptsExactlyOneConfiguredProvider(t *testing.T) {
 		t.Run(strings.Join(values, "+"), func(t *testing.T) {
 			handler, s := newSettingsHandler(t)
 			for _, slug := range []string{"nvidia", "groq", "openrouter"} {
-				if err := s.SaveProvider(models.Provider{Slug: slug, APIKey: "chave-" + slug}); err != nil {
+				if err := s.SaveProvider(models.Provider{Slug: slug, APIKey: fixtureSecret()}); err != nil {
 					t.Fatal(err)
 				}
 			}

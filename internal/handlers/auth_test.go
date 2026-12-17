@@ -3,10 +3,12 @@ package handlers
 import (
 	"net/http"
 	"net/http/httptest"
+	"net/url"
 	"strings"
 	"testing"
 
 	"github.com/puppe1990/amarra-cais/pkg/cais"
+	"github.com/puppe1990/amarra-cais/pkg/cais/fakedata"
 	"github.com/puppe1990/amarra-cais/pkg/cais/session"
 
 	"github.com/puppe1990/epub-translator/internal/store"
@@ -59,7 +61,7 @@ func TestLogin_getRendersForm(t *testing.T) {
 		`class="cais-password-wrap"`,
 		`class="cais-password-toggle"`,
 		`amarra-hook="password"`,
-		`data-amarra-password-for="#password"`,
+		passwordFieldSelector("password"),
 		`aria-label="Mostrar senha"`,
 	} {
 		if !strings.Contains(page, want) {
@@ -69,11 +71,13 @@ func TestLogin_getRendersForm(t *testing.T) {
 }
 
 func TestLoginPost_rejectsInvalidCredentials(t *testing.T) {
+	fakedata.Seed(42)
 	handler, s := newAuthHandler(t)
-	seedUser(t, s, "dono@example.com", "senha-certa-123")
+	email := fakedata.Email()
+	seedUser(t, s, email, fixtureSecret())
 
-	form := strings.NewReader("email=dono@example.com&password=errada")
-	req := httptest.NewRequest(http.MethodPost, "/login", form)
+	form := url.Values{"email": {email}, "password": {fixtureSecret()}}
+	req := httptest.NewRequest(http.MethodPost, "/login", strings.NewReader(form.Encode()))
 	req.Header.Set("Content-Type", "application/x-www-form-urlencoded")
 	rr := httptest.NewRecorder()
 	handler.LoginPost(rr, req)
@@ -90,11 +94,14 @@ func TestLoginPost_rejectsInvalidCredentials(t *testing.T) {
 }
 
 func TestLoginPost_signsInAndCreatesServerSession(t *testing.T) {
+	fakedata.Seed(42)
 	handler, s := newAuthHandler(t)
-	userID := seedUser(t, s, "dono@example.com", "senha-certa-123")
+	email := fakedata.Email()
+	password := fixtureSecret()
+	userID := seedUser(t, s, email, password)
 
-	form := strings.NewReader("email=dono@example.com&password=senha-certa-123")
-	req := httptest.NewRequest(http.MethodPost, "/login", form)
+	form := url.Values{"email": {email}, "password": {password}}
+	req := httptest.NewRequest(http.MethodPost, "/login", strings.NewReader(form.Encode()))
 	req.Header.Set("Content-Type", "application/x-www-form-urlencoded")
 	rr := httptest.NewRecorder()
 	handler.LoginPost(rr, req)
@@ -126,8 +133,9 @@ func TestLogin_getRedirectsWhenSignedIn(t *testing.T) {
 }
 
 func TestLogoutPost_revokesSession(t *testing.T) {
+	fakedata.Seed(42)
 	handler, s := newAuthHandler(t)
-	userID := seedUser(t, s, "dono@example.com", "senha-certa-123")
+	userID := seedUser(t, s, fakedata.Email(), fixtureSecret())
 	token, err := s.Sessions().Create(userID)
 	if err != nil {
 		t.Fatal(err)
@@ -147,18 +155,25 @@ func TestLogoutPost_revokesSession(t *testing.T) {
 }
 
 func changePasswordRequest(userID int64, current, next, confirmation string) *http.Request {
-	form := strings.NewReader("current_password=" + current + "&new_password=" + next + "&password_confirmation=" + confirmation)
-	req := httptest.NewRequest(http.MethodPost, "/settings/password", form)
+	form := url.Values{
+		"current_password":      {current},
+		"new_password":          {next},
+		"password_confirmation": {confirmation},
+	}
+	req := httptest.NewRequest(http.MethodPost, "/settings/password", strings.NewReader(form.Encode()))
 	req.Header.Set("Content-Type", "application/x-www-form-urlencoded")
 	return session.WithUserID(req, userID)
 }
 
 func TestChangePassword_rejectsWrongCurrentPassword(t *testing.T) {
+	fakedata.Seed(42)
 	handler, s := newAuthHandler(t)
-	userID := seedUser(t, s, "dono@example.com", "senha-atual-123")
+	current := fixtureSecret()
+	next := fixtureSecret()
+	userID := seedUser(t, s, fakedata.Email(), current)
 
 	rr := httptest.NewRecorder()
-	handler.ChangePassword(rr, changePasswordRequest(userID, "errada", "nova-senha-456", "nova-senha-456"))
+	handler.ChangePassword(rr, changePasswordRequest(userID, fixtureSecret(), next, next))
 
 	if rr.Code != http.StatusSeeOther || rr.Header().Get("Location") != "/settings" {
 		t.Fatalf("status = %d, location = %q", rr.Code, rr.Header().Get("Location"))
@@ -167,23 +182,27 @@ func TestChangePassword_rejectsWrongCurrentPassword(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if !session.VerifyPassword(user.PasswordHash, "senha-atual-123") {
+	if !session.VerifyPassword(user.PasswordHash, current) {
 		t.Error("senha mudou com senha atual errada")
 	}
 }
 
 func TestChangePassword_rejectsMismatchAndShort(t *testing.T) {
+	fakedata.Seed(42)
 	handler, s := newAuthHandler(t)
-	userID := seedUser(t, s, "dono@example.com", "senha-atual-123")
+	current := fixtureSecret()
+	next := fixtureSecret()
+	other := fixtureSecret()
+	userID := seedUser(t, s, fakedata.Email(), current)
 
 	rr := httptest.NewRecorder()
-	handler.ChangePassword(rr, changePasswordRequest(userID, "senha-atual-123", "curta", "curta"))
+	handler.ChangePassword(rr, changePasswordRequest(userID, current, "x", "x"))
 	if rr.Code != http.StatusSeeOther {
 		t.Fatalf("curta: status = %d", rr.Code)
 	}
 
 	rr = httptest.NewRecorder()
-	handler.ChangePassword(rr, changePasswordRequest(userID, "senha-atual-123", "nova-senha-456", "outra-senha-789"))
+	handler.ChangePassword(rr, changePasswordRequest(userID, current, next, other))
 	if rr.Code != http.StatusSeeOther {
 		t.Fatalf("mismatch: status = %d", rr.Code)
 	}
@@ -192,17 +211,20 @@ func TestChangePassword_rejectsMismatchAndShort(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if !session.VerifyPassword(user.PasswordHash, "senha-atual-123") {
+	if !session.VerifyPassword(user.PasswordHash, current) {
 		t.Error("senha mudou em validação inválida")
 	}
 }
 
 func TestChangePassword_updatesHash(t *testing.T) {
+	fakedata.Seed(42)
 	handler, s := newAuthHandler(t)
-	userID := seedUser(t, s, "dono@example.com", "senha-atual-123")
+	current := fixtureSecret()
+	next := fixtureSecret()
+	userID := seedUser(t, s, fakedata.Email(), current)
 
 	rr := httptest.NewRecorder()
-	handler.ChangePassword(rr, changePasswordRequest(userID, "senha-atual-123", "nova-senha-456", "nova-senha-456"))
+	handler.ChangePassword(rr, changePasswordRequest(userID, current, next, next))
 
 	if rr.Code != http.StatusSeeOther || rr.Header().Get("Location") != "/settings" {
 		t.Fatalf("status = %d, location = %q", rr.Code, rr.Header().Get("Location"))
@@ -211,7 +233,7 @@ func TestChangePassword_updatesHash(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if !session.VerifyPassword(user.PasswordHash, "nova-senha-456") {
+	if !session.VerifyPassword(user.PasswordHash, next) {
 		t.Error("senha não foi atualizada")
 	}
 }

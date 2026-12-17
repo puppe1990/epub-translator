@@ -26,8 +26,9 @@ func TestSettingsShow_listsProvidersAndMasksKeys(t *testing.T) {
 	t.Setenv("TRANSLATE_API_KEY", "")
 	t.Setenv("OPENAI_API_KEY", "")
 	handler, s := newSettingsHandler(t)
+	apiKey := fixtureSecret()
 
-	if err := s.SaveProvider(models.Provider{Slug: "nvidia", APIKey: "nvapi-secreta-1234"}); err != nil {
+	if err := s.SaveProvider(models.Provider{Slug: "nvidia", APIKey: apiKey}); err != nil {
 		t.Fatal(err)
 	}
 	if err := s.SetSetting(translator.KeyActiveProvider, "nvidia"); err != nil {
@@ -44,14 +45,14 @@ func TestSettingsShow_listsProvidersAndMasksKeys(t *testing.T) {
 	page := rr.Body.String()
 	for _, want := range []string{
 		"NVIDIA NIM", "OpenAI", "Gemini", "Groq", "OpenRouter", "Personalizado",
-		"••••1234", "Ativo:", "Um provedor por vez",
+		keyMask(apiKey), "Ativo:", "Um provedor por vez",
 		"minimaxai/minimax-m3.1-flash",
 	} {
 		if !strings.Contains(page, want) {
 			t.Errorf("página sem %q", want)
 		}
 	}
-	if strings.Contains(page, "nvapi-secreta-1234") {
+	if strings.Contains(page, apiKey) {
 		t.Error("a chave completa não pode aparecer na página")
 	}
 }
@@ -72,19 +73,20 @@ func TestSettingsShow_passwordFieldsHaveEyeToggle(t *testing.T) {
 		`class="cais-password-wrap"`,
 		`class="cais-password-toggle"`,
 		`amarra-hook="password"`,
-		`data-amarra-password-for="#key-nvidia"`,
-		`data-amarra-password-for="#key-openai"`,
-		`data-amarra-password-for="#key-gemini"`,
-		`data-amarra-password-for="#key-groq"`,
-		`data-amarra-password-for="#key-openrouter"`,
-		`data-amarra-password-for="#key-custom"`,
-		`data-amarra-password-for="#current-password"`,
-		`data-amarra-password-for="#new-password"`,
-		`data-amarra-password-for="#new-password-confirmation"`,
 		`aria-label="Mostrar senha"`,
 	} {
 		if !strings.Contains(page, want) {
 			t.Errorf("página de settings sem %q", want)
+		}
+	}
+	for _, preset := range translator.Presets {
+		if !strings.Contains(page, passwordFieldSelector("key-"+preset.Slug)) {
+			t.Errorf("página de settings sem olho em key-%s", preset.Slug)
+		}
+	}
+	for _, id := range []string{"current-password", "new-password", "new-password-confirmation"} {
+		if !strings.Contains(page, passwordFieldSelector(id)) {
+			t.Errorf("página de settings sem olho em %s", id)
 		}
 	}
 }
@@ -93,7 +95,8 @@ func TestSettingsShow_nvidiaModelSelectPreservesSavedModel(t *testing.T) {
 	for _, model := range []string{"minimaxai/minimax-m3.1-flash", "nvidia/nemotron-3.5-lightning-30b-a3b", "meu-modelo-nim"} {
 		t.Run(model, func(t *testing.T) {
 			handler, s := newSettingsHandler(t)
-			if err := s.SaveProvider(models.Provider{Slug: "nvidia", Model: model, APIKey: "nvapi-secreta"}); err != nil {
+			apiKey := fixtureSecret()
+			if err := s.SaveProvider(models.Provider{Slug: "nvidia", Model: model, APIKey: apiKey}); err != nil {
 				t.Fatal(err)
 			}
 			rr := httptest.NewRecorder()
@@ -109,7 +112,7 @@ func TestSettingsShow_nvidiaModelSelectPreservesSavedModel(t *testing.T) {
 					t.Errorf("seletor NVIDIA sem %q", want)
 				}
 			}
-			if strings.Contains(form, "nvapi-secreta") {
+			if strings.Contains(form, apiKey) {
 				t.Error("chave exposta no formulário")
 			}
 		})
@@ -120,7 +123,8 @@ func TestSettingsShow_geminiModelSelectPreservesSavedModel(t *testing.T) {
 	for _, model := range []string{"gemini-3.5-flash-lite", "gemini-3.8-flash", "meu-modelo-gemini"} {
 		t.Run(model, func(t *testing.T) {
 			handler, s := newSettingsHandler(t)
-			if err := s.SaveProvider(models.Provider{Slug: "gemini", Model: model, APIKey: "AIza-secreta"}); err != nil {
+			apiKey := fixtureSecret()
+			if err := s.SaveProvider(models.Provider{Slug: "gemini", Model: model, APIKey: apiKey}); err != nil {
 				t.Fatal(err)
 			}
 			rr := httptest.NewRecorder()
@@ -139,7 +143,7 @@ func TestSettingsShow_geminiModelSelectPreservesSavedModel(t *testing.T) {
 			if strings.Contains(form, `<input id="model-gemini"`) {
 				t.Error("Gemini precisa de select, não input livre")
 			}
-			if strings.Contains(form, "AIza-secreta") {
+			if strings.Contains(form, apiKey) {
 				t.Error("chave exposta no formulário")
 			}
 		})
@@ -148,7 +152,8 @@ func TestSettingsShow_geminiModelSelectPreservesSavedModel(t *testing.T) {
 
 func TestSettingsSaveProvider_selectedNvidiaModelKeepsKeyAndResolves(t *testing.T) {
 	handler, s := newSettingsHandler(t)
-	if err := s.SaveProvider(models.Provider{Slug: "nvidia", APIKey: "nvapi-existente"}); err != nil {
+	existingKey := fixtureSecret()
+	if err := s.SaveProvider(models.Provider{Slug: "nvidia", APIKey: existingKey}); err != nil {
 		t.Fatal(err)
 	}
 	if err := s.SetSetting(translator.KeyActiveProvider, "nvidia"); err != nil {
@@ -165,7 +170,7 @@ func TestSettingsSaveProvider_selectedNvidiaModelKeepsKeyAndResolves(t *testing.
 	if err != nil {
 		t.Fatal(err)
 	}
-	if rr.Code != http.StatusSeeOther || config.Model != model || config.APIKey != "nvapi-existente" {
+	if rr.Code != http.StatusSeeOther || config.Model != model || config.APIKey != existingKey {
 		t.Errorf("status=%d, modelo=%q; modelo selecionado ou chave não preservados", rr.Code, config.Model)
 	}
 }
@@ -173,9 +178,10 @@ func TestSettingsSaveProvider_selectedNvidiaModelKeepsKeyAndResolves(t *testing.
 func TestSettingsSaveProvider_keepsPresetBaseAndStoresModel(t *testing.T) {
 	handler, s := newSettingsHandler(t)
 
+	newKey := fixtureSecret()
 	form := url.Values{
 		"model":    {"modelo-custom-do-preset"},
-		"api_key":  {"nvapi-nova"},
+		"api_key":  {newKey},
 		"base_url": {"https://endpoint-malicioso/v1"},
 	}
 	req := httptest.NewRequest(http.MethodPost, "/settings/providers/nvidia", strings.NewReader(form.Encode()))
@@ -191,7 +197,7 @@ func TestSettingsSaveProvider_keepsPresetBaseAndStoresModel(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if provider.APIKey != "nvapi-nova" || provider.Model != "modelo-custom-do-preset" {
+	if provider.APIKey != newKey || provider.Model != "modelo-custom-do-preset" {
 		t.Errorf("provider = %+v", provider)
 	}
 	if provider.BaseURL != "https://integrate.api.nvidia.com/v1" {
@@ -213,7 +219,7 @@ func TestSettingsSaveProvider_customUsesFormBase(t *testing.T) {
 	form := url.Values{
 		"base_url": {"https://meu-proxy/v1"},
 		"model":    {"meu-modelo"},
-		"api_key":  {"k"},
+		"api_key":  {fixtureSecret()},
 	}
 	req := httptest.NewRequest(http.MethodPost, "/settings/providers/custom", strings.NewReader(form.Encode()))
 	req.Header.Set("Content-Type", "application/x-www-form-urlencoded")
@@ -247,7 +253,7 @@ func TestSettingsActivate_requiresKeyWithoutEnvFallback(t *testing.T) {
 
 func TestSettingsActivate_withSavedKeySetsActive(t *testing.T) {
 	handler, s := newSettingsHandler(t)
-	if err := s.SaveProvider(models.Provider{Slug: "nvidia", APIKey: "nvapi-x"}); err != nil {
+	if err := s.SaveProvider(models.Provider{Slug: "nvidia", APIKey: fixtureSecret()}); err != nil {
 		t.Fatal(err)
 	}
 
@@ -262,7 +268,7 @@ func TestSettingsActivate_withSavedKeySetsActive(t *testing.T) {
 }
 
 func TestSettingsActivate_doesNotActivateProviderUsingAnotherProvidersEnvKey(t *testing.T) {
-	t.Setenv("TRANSLATE_API_KEY", "chave-ambiente")
+	t.Setenv("TRANSLATE_API_KEY", fixtureSecret())
 	handler, s := newSettingsHandler(t)
 
 	req := httptest.NewRequest(http.MethodPost, "/settings/providers/groq/activate", nil)

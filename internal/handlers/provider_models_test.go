@@ -167,15 +167,16 @@ func TestSettingsShow_UsesLiveCatalogAndSurvivesCatalogFailure(t *testing.T) {
 	for _, fail := range []bool{false, true} {
 		handler, s := newSettingsHandler(t)
 		handler.modelCatalog = modelCatalogFixture{fail: fail}
+		hiddenKey := fixtureSecret()
 		for _, slug := range []string{"groq", "openrouter"} {
-			if err := s.SaveProvider(models.Provider{Slug: slug, Model: "modelo-salvo", APIKey: "chave-nunca-exposta"}); err != nil {
+			if err := s.SaveProvider(models.Provider{Slug: slug, Model: "modelo-salvo", APIKey: hiddenKey}); err != nil {
 				t.Fatal(err)
 			}
 		}
 		rr := httptest.NewRecorder()
 		handler.Show(rr, httptest.NewRequest(http.MethodGet, "/settings", nil))
 		page := rr.Body.String()
-		if rr.Code != http.StatusOK || strings.Contains(page, "chave-nunca-exposta") {
+		if rr.Code != http.StatusOK || strings.Contains(page, hiddenKey) {
 			t.Fatalf("catálogo não deve quebrar a página ou expor a chave; status=%d", rr.Code)
 		}
 		for _, slug := range []string{"groq", "openrouter"} {

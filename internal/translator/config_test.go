@@ -4,9 +4,15 @@ import (
 	"strings"
 	"testing"
 
+	"github.com/puppe1990/amarra-cais/pkg/cais/fakedata"
+
 	"github.com/puppe1990/epub-translator/internal/models"
 	"github.com/puppe1990/epub-translator/internal/store"
 )
+
+func fixtureSecret() string {
+	return strings.ReplaceAll(fakedata.Name(), " ", "") + fakedata.Date()
+}
 
 func newTestStore(t *testing.T) *store.SQLiteStore {
 	t.Helper()
@@ -19,22 +25,25 @@ func newTestStore(t *testing.T) *store.SQLiteStore {
 }
 
 func TestResolve_settingsWinOverEnvAndDefaults(t *testing.T) {
+	fakedata.Seed(42)
 	s := newTestStore(t)
-	t.Setenv("TRANSLATE_API_KEY", "chave-ambiente")
+	envKey := fixtureSecret()
+	appKey := fixtureSecret()
+	t.Setenv("TRANSLATE_API_KEY", envKey)
 	t.Setenv("TRANSLATE_MODEL", "modelo-ambiente")
 
 	config, err := Resolve(s)
 	if err != nil {
 		t.Fatal(err)
 	}
-	if config.APIKey != "chave-ambiente" || config.Model != "modelo-ambiente" {
+	if config.APIKey != envKey || config.Model != "modelo-ambiente" {
 		t.Errorf("fallback do ambiente falhou: %+v", config)
 	}
 	if config.BaseURL != "https://api.openai.com/v1" {
 		t.Errorf("BaseURL padrão = %q", config.BaseURL)
 	}
 
-	if err := s.SetSetting(KeyAPIKey, "chave-app"); err != nil {
+	if err := s.SetSetting(KeyAPIKey, appKey); err != nil {
 		t.Fatal(err)
 	}
 	if err := s.SetSetting(KeyModel, "modelo-app"); err != nil {
@@ -47,7 +56,7 @@ func TestResolve_settingsWinOverEnvAndDefaults(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if config.APIKey != "chave-app" || config.Model != "modelo-app" ||
+	if config.APIKey != appKey || config.Model != "modelo-app" ||
 		!strings.Contains(config.BaseURL, "generativelanguage") {
 		t.Errorf("settings não venceram o ambiente: %+v", config)
 	}
@@ -65,10 +74,12 @@ func TestResolve_requiresKey(t *testing.T) {
 }
 
 func TestResolve_activeProviderWins(t *testing.T) {
+	fakedata.Seed(42)
 	s := newTestStore(t)
-	t.Setenv("TRANSLATE_API_KEY", "chave-ambiente")
+	t.Setenv("TRANSLATE_API_KEY", fixtureSecret())
+	providerKey := fixtureSecret()
 
-	if err := s.SaveProvider(models.Provider{Slug: "nvidia", APIKey: "nvapi-teste"}); err != nil {
+	if err := s.SaveProvider(models.Provider{Slug: "nvidia", APIKey: providerKey}); err != nil {
 		t.Fatal(err)
 	}
 	if err := s.SetSetting(KeyActiveProvider, "nvidia"); err != nil {
@@ -79,7 +90,7 @@ func TestResolve_activeProviderWins(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if config.APIKey != "nvapi-teste" {
+	if config.APIKey != providerKey {
 		t.Errorf("chave = %q, want do perfil", config.APIKey)
 	}
 	if config.BaseURL != "https://integrate.api.nvidia.com/v1" {
@@ -92,7 +103,7 @@ func TestResolve_activeProviderWins(t *testing.T) {
 
 func TestResolve_activeProviderWithoutKeyDoesNotUseAnotherProvider(t *testing.T) {
 	s := newTestStore(t)
-	t.Setenv("TRANSLATE_API_KEY", "chave-ambiente")
+	t.Setenv("TRANSLATE_API_KEY", fixtureSecret())
 
 	if err := s.SetSetting(KeyActiveProvider, "groq"); err != nil {
 		t.Fatal(err)
@@ -109,7 +120,7 @@ func TestResolve_activeProviderWithoutKeyDoesNotUseAnotherProvider(t *testing.T)
 func TestResolve_customProviderUsesSavedBaseAndModel(t *testing.T) {
 	s := newTestStore(t)
 	if err := s.SaveProvider(models.Provider{
-		Slug: "custom", BaseURL: "https://meu-proxy/v1", Model: "meu-modelo", APIKey: "k",
+		Slug: "custom", BaseURL: "https://meu-proxy/v1", Model: "meu-modelo", APIKey: fixtureSecret(),
 	}); err != nil {
 		t.Fatal(err)
 	}
@@ -125,9 +136,10 @@ func TestResolve_customProviderUsesSavedBaseAndModel(t *testing.T) {
 func TestResolve_incompleteCustomProviderDoesNotBorrowEnvironmentConfig(t *testing.T) {
 	t.Setenv("TRANSLATE_BASE_URL", "https://outro-provedor.example/v1")
 	t.Setenv("TRANSLATE_MODEL", "modelo-de-outro-provedor")
+	apiKey := fixtureSecret()
 	for _, provider := range []models.Provider{
-		{Slug: "custom", Model: "meu-modelo", APIKey: "chave-custom"},
-		{Slug: "custom", BaseURL: "https://meu-proxy.example/v1", APIKey: "chave-custom"},
+		{Slug: "custom", Model: "meu-modelo", APIKey: apiKey},
+		{Slug: "custom", BaseURL: "https://meu-proxy.example/v1", APIKey: apiKey},
 	} {
 		s := newTestStore(t)
 		if err := s.SaveProvider(provider); err != nil {
