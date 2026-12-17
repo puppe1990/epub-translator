@@ -51,7 +51,17 @@ func TestLogin_getRendersForm(t *testing.T) {
 		t.Fatalf("status = %d", rr.Code)
 	}
 	page := rr.Body.String()
-	for _, want := range []string{`action="/login"`, `name="email"`, `name="password"`, "Entrar"} {
+	for _, want := range []string{
+		`action="/login"`,
+		`name="email"`,
+		`name="password"`,
+		"Entrar",
+		`class="cais-password-wrap"`,
+		`class="cais-password-toggle"`,
+		`amarra-hook="password"`,
+		`data-amarra-password-for="#password"`,
+		`aria-label="Mostrar senha"`,
+	} {
 		if !strings.Contains(page, want) {
 			t.Errorf("página de login sem %q", want)
 		}
