@@ -16,6 +16,36 @@
 .library-row:last-child {
   border-bottom: 0;
 }
+.library-pager {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  margin-top: 16px;
+  font-size: 12px;
+}
+.library-pager a {
+  color: var(--ink);
+  text-decoration: none;
+  border: 1px solid var(--line);
+  background: var(--surface);
+  border-radius: 7px;
+  padding: 8px 14px;
+  font-weight: 550;
+}
+.library-pager a:hover,
+.library-pager a:focus-visible {
+  border-color: rgb(var(--amarra-copper) / 0.45);
+  background: var(--accent-soft);
+}
+.library-pager-disabled {
+  color: var(--muted);
+  padding: 8px 14px;
+}
+.library-pager-status {
+  color: var(--muted);
+  font-variant-numeric: tabular-nums;
+}
 .library-main {
   display: grid;
   grid-template-columns: 48px minmax(0, 1fr) 140px 100px 22px;
