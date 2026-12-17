@@ -2,10 +2,16 @@ package store
 
 import (
 	"errors"
+	"strings"
 	"testing"
 
+	"github.com/puppe1990/amarra-cais/pkg/cais/fakedata"
 	"github.com/puppe1990/amarra-cais/pkg/cais/session"
 )
+
+func fixtureSecret() string {
+	return strings.ReplaceAll(fakedata.Name(), " ", "") + fakedata.Date()
+}
 
 func newUsersTestStore(t *testing.T) *SQLiteStore {
 	t.Helper()
@@ -18,9 +24,12 @@ func newUsersTestStore(t *testing.T) *SQLiteStore {
 }
 
 func TestUsers_createFindAndChangePassword(t *testing.T) {
+	fakedata.Seed(42)
 	s := newUsersTestStore(t)
+	password := fixtureSecret()
+	next := fixtureSecret()
 
-	hash, err := session.HashPassword("senha-secreta-123")
+	hash, err := session.HashPassword(password)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -36,7 +45,7 @@ func TestUsers_createFindAndChangePassword(t *testing.T) {
 	if user.ID != userID || user.Email != "matheus@example.com" {
 		t.Errorf("user = %+v", user)
 	}
-	if !session.VerifyPassword(user.PasswordHash, "senha-secreta-123") {
+	if !session.VerifyPassword(user.PasswordHash, password) {
 		t.Error("senha gravada não confere")
 	}
 
@@ -49,7 +58,7 @@ func TestUsers_createFindAndChangePassword(t *testing.T) {
 		t.Errorf("FindUser = %+v, err = %v", byID, err)
 	}
 
-	newHash, err := session.HashPassword("outra-senha-456")
+	newHash, err := session.HashPassword(next)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -60,17 +69,19 @@ func TestUsers_createFindAndChangePassword(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if !session.VerifyPassword(updated.PasswordHash, "outra-senha-456") {
+	if !session.VerifyPassword(updated.PasswordHash, next) {
 		t.Error("senha não foi atualizada")
 	}
-	if session.VerifyPassword(updated.PasswordHash, "senha-secreta-123") {
+	if session.VerifyPassword(updated.PasswordHash, password) {
 		t.Error("senha antiga ainda vale")
 	}
 }
 
 func TestSeedAdminFromEnv_createsAdminOnce(t *testing.T) {
+	fakedata.Seed(42)
+	adminPassword := fixtureSecret()
 	t.Setenv("ADMIN_EMAIL", "admin@example.com")
-	t.Setenv("ADMIN_PASSWORD", "senha-admin-123")
+	t.Setenv("ADMIN_PASSWORD", adminPassword)
 	s := newUsersTestStore(t)
 
 	var isAdmin int
@@ -86,12 +97,13 @@ func TestSeedAdminFromEnv_createsAdminOnce(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if !session.VerifyPassword(user.PasswordHash, "senha-admin-123") {
+	if !session.VerifyPassword(user.PasswordHash, adminPassword) {
 		t.Error("senha do admin não confere")
 	}
 
 	// Idempotente: mudar a env e rodar de novo NÃO troca a senha sozinho.
-	t.Setenv("ADMIN_PASSWORD", "outra-senha-999")
+	laterPassword := fixtureSecret()
+	t.Setenv("ADMIN_PASSWORD", laterPassword)
 	if err := seedAdminFromEnv(s.DB()); err != nil {
 		t.Fatal(err)
 	}
@@ -99,10 +111,10 @@ func TestSeedAdminFromEnv_createsAdminOnce(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if !session.VerifyPassword(again.PasswordHash, "senha-admin-123") {
+	if !session.VerifyPassword(again.PasswordHash, adminPassword) {
 		t.Error("seed sobrescreveu a senha existente")
 	}
-	if session.VerifyPassword(again.PasswordHash, "outra-senha-999") {
+	if session.VerifyPassword(again.PasswordHash, laterPassword) {
 		t.Error("seed aplicou a nova env sobre usuário existente")
 	}
 }

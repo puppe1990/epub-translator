@@ -8,6 +8,8 @@ import (
 	"strings"
 	"testing"
 	"time"
+
+	"github.com/puppe1990/amarra-cais/pkg/cais/fakedata"
 )
 
 func TestDefaultHTTPClient_waitsForNIMBufferedCompletion(t *testing.T) {
@@ -31,7 +33,9 @@ func TestClient_Translate_sendsOpenAICompatibleRequest(t *testing.T) {
 	}))
 	defer server.Close()
 
-	client := Client{BaseURL: server.URL, APIKey: "chave-teste", Model: "modelo-teste", HTTP: server.Client()}
+	fakedata.Seed(42)
+	apiKey := strings.ReplaceAll(fakedata.Name(), " ", "") + fakedata.Date()
+	client := Client{BaseURL: server.URL, APIKey: apiKey, Model: "modelo-teste", HTTP: server.Client()}
 	out, err := client.Translate(context.Background(), "pt-BR", "Traduza para português do Brasil:\n\n<p>Hello world.</p>")
 	if err != nil {
 		t.Fatal(err)
@@ -39,7 +43,7 @@ func TestClient_Translate_sendsOpenAICompatibleRequest(t *testing.T) {
 	if out != "<p>Olá mundo.</p>" {
 		t.Errorf("out = %q", out)
 	}
-	if gotAuth != "Bearer chave-teste" {
+	if gotAuth != "Bearer "+apiKey {
 		t.Errorf("Authorization = %q", gotAuth)
 	}
 	if gotPath != "/chat/completions" {

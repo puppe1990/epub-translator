@@ -3,15 +3,19 @@ package store
 import (
 	"testing"
 
+	"github.com/puppe1990/amarra-cais/pkg/cais/fakedata"
+
 	"github.com/puppe1990/epub-translator/internal/models"
 )
 
 func TestStore_SaveProvider_upsertsAndKeepsKeyWhenEmpty(t *testing.T) {
+	fakedata.Seed(42)
 	s := newTestStore(t)
+	apiKey := fixtureSecret()
 
 	if err := s.SaveProvider(models.Provider{
 		Slug: "nvidia", BaseURL: "https://integrate.api.nvidia.com/v1",
-		Model: "minimaxai/minimax-m3.1-flash", APIKey: "nvapi-teste",
+		Model: "minimaxai/minimax-m3.1-flash", APIKey: apiKey,
 	}); err != nil {
 		t.Fatal(err)
 	}
@@ -19,7 +23,7 @@ func TestStore_SaveProvider_upsertsAndKeepsKeyWhenEmpty(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if provider.APIKey != "nvapi-teste" || provider.Model != "minimaxai/minimax-m3.1-flash" {
+	if provider.APIKey != apiKey || provider.Model != "minimaxai/minimax-m3.1-flash" {
 		t.Errorf("provider = %+v", provider)
 	}
 
@@ -28,7 +32,7 @@ func TestStore_SaveProvider_upsertsAndKeepsKeyWhenEmpty(t *testing.T) {
 		t.Fatal(err)
 	}
 	provider, _ = s.GetProvider("nvidia")
-	if provider.Model != "outro-modelo" || provider.APIKey != "nvapi-teste" {
+	if provider.Model != "outro-modelo" || provider.APIKey != apiKey {
 		t.Errorf("após upsert = %+v", provider)
 	}
 

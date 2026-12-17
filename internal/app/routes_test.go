@@ -10,6 +10,7 @@ import (
 
 	"github.com/puppe1990/amarra-cais/pkg/amarra/view"
 	"github.com/puppe1990/amarra-cais/pkg/cais"
+	"github.com/puppe1990/amarra-cais/pkg/cais/fakedata"
 	"github.com/puppe1990/amarra-cais/pkg/cais/meta"
 	"github.com/puppe1990/amarra-cais/pkg/cais/middleware"
 	"github.com/puppe1990/amarra-cais/pkg/cais/session"
@@ -90,13 +91,14 @@ func TestRoutes_anonymousVisitorsGoToLogin(t *testing.T) {
 }
 
 func TestRoutes_signedInUserReachesLibrary(t *testing.T) {
+	fakedata.Seed(42)
 	router, s := newTestRouter(t)
 
-	hash, err := session.HashPassword("senha-certa-123")
+	hash, err := session.HashPassword(strings.ReplaceAll(fakedata.Name(), " ", "") + fakedata.Date())
 	if err != nil {
 		t.Fatal(err)
 	}
-	userID, err := s.CreateUser("dono@example.com", hash)
+	userID, err := s.CreateUser(fakedata.Email(), hash)
 	if err != nil {
 		t.Fatal(err)
 	}
