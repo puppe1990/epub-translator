@@ -138,7 +138,7 @@ func TestBooksShow_rendersCoverImageWhenAvailable(t *testing.T) {
 	handler.Show(rr, httptest.NewRequest(http.MethodGet, "/books/1", nil), bookID)
 	page := rr.Body.String()
 
-	if !strings.Contains(page, `src="/books/1/cover"`) {
+	if !strings.Contains(page, `src="/books/1/cover?v=pt"`) {
 		t.Error("página do livro sem a imagem da capa")
 	}
 }
