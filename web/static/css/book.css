@@ -93,6 +93,7 @@
 .book-actions {
   display: flex;
   gap: 10px;
+  flex-wrap: wrap;
 }
 .confirm-dialog {
   width: min(420px, calc(100vw - 32px));

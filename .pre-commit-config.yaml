@@ -9,17 +9,17 @@ repos:
       - id: check-yaml
       - id: check-added-large-files
 
-  - repo: https://github.com/pre-commit/mirrors-prettier
-    rev: v4.0.0-alpha.8
-    hooks:
-      - id: prettier
-        # web/templates is Go html/template; web/static is generated CSS/PWA.
-        # Exclude so UI-only commits do not fail with "No files matching" (#146).
-        exclude: ^(web/static/|web/templates/)
-        args: [--no-error-on-unmatched-pattern]
-
   - repo: local
     hooks:
+      # App npm Prettier — mirrors-prettier v4 alpha pulls nodeenv Node 27 (#413).
+      # web/templates is Go html/template; web/static is generated CSS/PWA (#146).
+      - id: prettier
+        name: prettier
+        entry: npx --no-install prettier --write --no-error-on-unmatched-pattern
+        language: system
+        files: \.(js|mjs|cjs|json|css|md|ya?ml)$
+        exclude: ^(web/static/|web/templates/)
+
       # goimports matches CI golangci formatters + local-prefixes (#148). Install: go install golang.org/x/tools/cmd/goimports@latest
       - id: goimports
         name: goimports

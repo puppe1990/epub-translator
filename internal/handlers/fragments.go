@@ -96,7 +96,8 @@ var fragmentsTemplate = template.Must(template.New("fragments").Parse(`
 {{ else if .Book.HasPending }}
 <form action="/books/{{ .Book.ID }}/retry" method="post"><input type="hidden" name="csrf_token" value="{{ .CSRFToken }}" /><button type="submit" class="button button-secondary">{{ if eq .Book.Status "paused" }}Retomar tradução{{ else }}Retomar / retentar{{ end }}</button></form>
 {{ end }}
-<a href="/books/{{ .Book.ID }}/download" class="button button-primary"><span aria-hidden="true">↓</span> Baixar EPUB</a>
+<a href="/books/{{ .Book.ID }}/download" class="button button-primary" data-amarra-skip><span aria-hidden="true">↓</span> Baixar EPUB</a>
+<a href="/books/{{ .Book.ID }}/pdf" class="button button-secondary" data-amarra-skip><span aria-hidden="true">↓</span> Baixar PDF</a>
 {{ end }}
 
 {{ define "book-progress" }}

@@ -36,6 +36,20 @@
     -ms-overflow-style: none;
     scrollbar-width: none;
   }
+
+  /* #414: utilities + !important beat .amarra-field w-full. */
+  .cais-select-search-native {
+    position: absolute;
+    width: 1px !important;
+    height: 1px !important;
+    padding: 0;
+    margin: -1px;
+    overflow: hidden;
+    clip: rect(0, 0, 0, 0);
+    clip-path: inset(50%);
+    white-space: nowrap;
+    border: 0;
+  }
 }
 
 @layer components {

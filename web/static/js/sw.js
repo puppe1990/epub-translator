@@ -1,25 +1,14 @@
-const CACHE_VERSION = 14;
+const CACHE_VERSION = 15;
 const CACHE_PREFIX = "cais-static-v";
 const CACHE = CACHE_PREFIX + CACHE_VERSION;
 const PRECACHE_NAME = CACHE + "-precache";
 
 const PRECACHE = [
   "/static/css/styles.css",
-  "/static/css/shell.css",
-  "/static/css/upload.css",
-  "/static/css/book.css",
-  "/static/css/workspace.css",
-  "/static/css/forms.css",
-  "/static/js/workspace.js",
   "/static/js/amarra.js",
-  "/static/manifest.webmanifest?v=2",
-  "/static/icons/icon-192.png?v=2",
-  "/static/icons/icon-512.png?v=2",
-  "/static/icons/icon-512-maskable.png?v=2",
-  "/static/icons/apple-touch-icon.png?v=2",
-  "/static/favicon.svg?v=2",
-  "/static/favicon.ico?v=2",
-  "/static/favicon-32.png?v=2",
+  "/static/manifest.webmanifest",
+  "/static/icons/icon-192.png",
+  "/static/icons/icon-512.png",
   "/static/offline.html",
 ];
 
@@ -105,6 +94,30 @@ async function cacheFirst(request) {
   return cacheResponse(request, await fetch(request));
 }
 
+// #421: app-specific rules live in web/sw.custom.js. `amarra-cais pwa` injects
+// that file here so template updates keep them.
+// #421: injected from web/sw.custom.js by amarra-cais pwa; edits to sw.js are overwritten.
+PRECACHE.push(
+  "/static/css/shell.css",
+  "/static/css/upload.css",
+  "/static/css/book.css",
+  "/static/css/workspace.css",
+  "/static/css/forms.css",
+  "/static/js/workspace.js",
+  "/static/manifest.webmanifest?v=2",
+  "/static/icons/icon-192.png?v=2",
+  "/static/icons/icon-512.png?v=2",
+  "/static/icons/icon-512-maskable.png?v=2",
+  "/static/icons/apple-touch-icon.png?v=2",
+  "/static/favicon.svg?v=2",
+  "/static/favicon.ico?v=2",
+  "/static/favicon-32.png?v=2"
+);
+
+self.amarraSwFetchBefore = (event, request, url) =>
+  /\/books\/\d+\/(download|pdf)$/.test(url.pathname);
+// #421: end web/sw.custom.js
+
 // Apps may post { type: "amarra:clear-cache" } after a logout.
 self.addEventListener("message", (event) => {
   const data = event.data || {};
@@ -116,6 +129,18 @@ self.addEventListener("message", (event) => {
 self.addEventListener("fetch", (event) => {
   const { request } = event;
   const url = new URL(request.url);
+
+  // #421: app rules from web/sw.custom.js run before framework handlers.
+  // Return true from self.amarraSwFetchBefore(event, request, url) to bypass.
+  if (typeof self.amarraSwFetchBefore === "function") {
+    let bypass = false;
+    try {
+      bypass = self.amarraSwFetchBefore(event, request, url) === true;
+    } catch (err) {
+      console.error("amarraSwFetchBefore failed", err);
+    }
+    if (bypass) return;
+  }
 
   // Logout wipes user-scoped entries even if a page had been cached before the
   // no-store policy existed.

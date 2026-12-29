@@ -137,6 +137,29 @@ func (s *SQLiteStore) ListChapters(bookID int64) ([]models.Chapter, error) {
 	return chapters, rows.Err()
 }
 
+// ListChapterBodies carrega título + corpos para o PDF. ListChapters continua
+// magra (sem source_text) porque a tabela da página do livro não precisa deles.
+func (s *SQLiteStore) ListChapterBodies(bookID int64) ([]models.Chapter, error) {
+	rows, err := s.db.Query(
+		`SELECT id, book_id, position, doc_path, title, source_text, translated_text, status
+		 FROM chapters WHERE book_id = ? ORDER BY position`, bookID)
+	if err != nil {
+		return nil, fmt.Errorf("listar corpos: %w", err)
+	}
+	defer func() { _ = rows.Close() }()
+
+	chapters := []models.Chapter{}
+	for rows.Next() {
+		var chapter models.Chapter
+		if err := rows.Scan(&chapter.ID, &chapter.BookID, &chapter.Position, &chapter.DocPath,
+			&chapter.Title, &chapter.SourceText, &chapter.TranslatedText, &chapter.Status); err != nil {
+			return nil, fmt.Errorf("ler corpo: %w", err)
+		}
+		chapters = append(chapters, chapter)
+	}
+	return chapters, rows.Err()
+}
+
 func (s *SQLiteStore) FindChapter(id int64) (models.Chapter, error) {
 	var chapter models.Chapter
 	err := s.db.QueryRow(
