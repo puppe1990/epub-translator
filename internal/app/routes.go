@@ -62,6 +62,7 @@ func registerRoutes(r *cais.Router, deps Deps, cfg cais.Config) {
 	r.Post(apiPrefix+"books/{id}/pause", protect(cais.IntParam("id", api.Pause)))
 	r.Post(apiPrefix+"books/{id}/delete", protect(cais.IntParam("id", api.Delete)))
 	r.Post(apiPrefix+"books/{id}/chapters/{chapterID}/retry", protect(api.RetryChapter))
+	r.Put(apiPrefix+"books/{id}/chapters/{chapterID}/translation", protect(api.SaveChapterTranslation))
 	r.Get(apiPrefix+"books/{id}/download", protect(cais.IntParam("id", api.Download)))
 	r.Get(apiPrefix+"books/{id}/pdf", protect(cais.IntParam("id", api.PDF)))
 }

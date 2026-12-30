@@ -235,6 +235,42 @@ func (s *SQLiteStore) SetChapterDone(id int64, translated string) error {
 		updated_at = CURRENT_TIMESTAMP WHERE id = ?`, translated, id)
 }
 
+// SaveChapterTranslation grava a tradução pronta de um capítulo (importação
+// por CLI/MCP) e fecha o livro quando não sobra nenhum capítulo pendente.
+func (s *SQLiteStore) SaveChapterTranslation(bookID, chapterID int64, translated, provider, model string) (bool, error) {
+	tx, err := s.db.Begin()
+	if err != nil {
+		return false, fmt.Errorf("salvar tradução: %w", err)
+	}
+	defer func() { _ = tx.Rollback() }()
+	result, err := tx.Exec(`UPDATE chapters SET status = 'done', translated_text = ?, error = '',
+		provider = ?, model = ?, updated_at = CURRENT_TIMESTAMP
+		WHERE id = ? AND book_id = ?`, translated, provider, model, chapterID, bookID)
+	if err != nil {
+		return false, fmt.Errorf("salvar tradução do capítulo: %w", err)
+	}
+	affected, err := result.RowsAffected()
+	if err != nil {
+		return false, fmt.Errorf("salvar tradução do capítulo: %w", err)
+	}
+	if affected == 0 {
+		return false, fmt.Errorf("capítulo %d não existe no livro %d", chapterID, bookID)
+	}
+	var remaining int
+	if err := tx.QueryRow(`SELECT COUNT(*) FROM chapters WHERE book_id = ? AND status != 'done'`, bookID).Scan(&remaining); err != nil {
+		return false, fmt.Errorf("contar capítulos pendentes: %w", err)
+	}
+	if remaining == 0 {
+		if _, err := tx.Exec(`UPDATE books SET status = 'done' WHERE id = ?`, bookID); err != nil {
+			return false, fmt.Errorf("marcar livro como concluído: %w", err)
+		}
+	}
+	if err := tx.Commit(); err != nil {
+		return false, fmt.Errorf("salvar tradução: %w", err)
+	}
+	return remaining == 0, nil
+}
+
 func (s *SQLiteStore) SetChapterFailed(id int64, message string) error {
 	return s.updateChapter(`UPDATE chapters SET status = 'failed', error = ?, attempts = attempts + 1,
 		updated_at = CURRENT_TIMESTAMP WHERE id = ?`, message, id)

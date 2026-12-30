@@ -31,6 +31,7 @@ type Store interface {
 	StartChapterExecution(id int64, details models.TranslationDetails, started time.Time) error
 	FinishChapterExecution(id int64, finished time.Time, durationMS int64) error
 	SetChapterDone(id int64, translated string) error
+	SaveChapterTranslation(bookID, chapterID int64, translated, provider, model string) (bool, error)
 	SetChapterFailed(id int64, message string) error
 	ResetChapter(id int64) error
 	ResetRunningChapters() error
