@@ -2,10 +2,12 @@ package app
 
 import (
 	"context"
+	"crypto/subtle"
 	"encoding/json"
 	"fmt"
 	"log"
 	"net/http"
+	"strings"
 	"time"
 
 	"github.com/puppe1990/amarra-cais/pkg/amarra/live"
@@ -66,7 +68,7 @@ func New(cfg cais.Config, deps Deps) (*App, error) {
 	deps.Site = site
 
 	r := cais.NewRouter()
-	r.Use(middleware.CSRF(cfg))
+	r.Use(middleware.CSRF(cfg, middleware.BearerAPI(apiPrefix, apiBearerAccepted(cfg))))
 	r.Use(middleware.LoadSession(deps.Store.Sessions()))
 	r.Use(middleware.Flash(cfg))
 	catalogs := deps.Catalogs
@@ -115,6 +117,24 @@ func New(cfg cais.Config, deps Deps) (*App, error) {
 			IdleTimeout:  60 * time.Second,
 		},
 	}, nil
+}
+
+// apiBearerAccepted reproduz a regra do AdminAuth para o CSRF dispensar o
+// double-submit em /api/v1 quando o cliente traz o Bearer que a rota aceita.
+// Em development sem ADMIN_TOKEN o AdminAuth é no-op e o cliente com Bearer
+// também passa; em production o token é obrigatório e comparado em tempo constante.
+func apiBearerAccepted(cfg cais.Config) middleware.BearerVerifier {
+	return func(r *http.Request) bool {
+		header := r.Header.Get("Authorization")
+		if !strings.HasPrefix(header, "Bearer ") {
+			return false
+		}
+		if cfg.AdminToken == "" {
+			return cfg.Env != "production"
+		}
+		token := strings.TrimPrefix(header, "Bearer ")
+		return subtle.ConstantTimeCompare([]byte(token), []byte(cfg.AdminToken)) == 1
+	}
 }
 
 func healthHandler(s store.Store, cfg cais.Config) http.HandlerFunc {

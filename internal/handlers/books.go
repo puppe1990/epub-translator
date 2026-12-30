@@ -1,13 +1,10 @@
 package handlers
 
 import (
-	"bytes"
 	"errors"
 	"fmt"
 	"html/template"
-	"io"
 	"net/http"
-	"os"
 	"regexp"
 	"slices"
 	"strings"
@@ -21,14 +18,10 @@ import (
 	"github.com/puppe1990/amarra-cais/pkg/cais/i18n"
 	"github.com/puppe1990/amarra-cais/pkg/cais/meta"
 
-	"github.com/puppe1990/epub-translator/internal/epub"
 	"github.com/puppe1990/epub-translator/internal/models"
 	"github.com/puppe1990/epub-translator/internal/pipeline"
 	"github.com/puppe1990/epub-translator/internal/store"
 )
-
-// maxUpload limita o EPUB enviado; livros reais ficam bem abaixo disso.
-const maxUpload = 64 << 20
 
 var targetLanguages = []string{"pt-BR", "en", "es", "fr", "de", "it"}
 
@@ -87,75 +80,18 @@ func (h *BooksHandler) Upload(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	defer func() { _ = file.Close() }()
-	if header.Size > maxUpload {
-		h.uploadError(w, r, "arquivo maior que 64 MB")
-		return
-	}
-
-	if err := os.MkdirAll(h.booksDir, 0o755); err != nil {
-		httpx.ServerError(w, err, h.cfg)
-		return
-	}
-	temp, err := os.CreateTemp(h.booksDir, "book-*.epub")
+	book, err := ingestEPUB(h.store, h.runner, h.booksDir, header.Filename, allowedLanguage(r.FormValue("target_language")), file, header.Size)
 	if err != nil {
+		var invalid *invalidUploadError
+		if errors.As(err, &invalid) {
+			h.uploadError(w, r, invalid.Error())
+			return
+		}
 		httpx.ServerError(w, err, h.cfg)
 		return
 	}
-	path := temp.Name()
-	if _, err := io.Copy(temp, file); err != nil {
-		_ = temp.Close()
-		_ = os.Remove(path)
-		httpx.ServerError(w, err, h.cfg)
-		return
-	}
-	if err := temp.Close(); err != nil {
-		_ = os.Remove(path)
-		httpx.ServerError(w, err, h.cfg)
-		return
-	}
-
-	parsed, err := epub.Parse(path)
-	if err != nil {
-		_ = os.Remove(path)
-		h.uploadError(w, r, "não consegui ler o EPUB: "+err.Error())
-		return
-	}
-
-	title := parsed.Title
-	if title == "" {
-		title = header.Filename
-	}
-	bookID, err := h.store.CreateBook(models.Book{
-		Title:          title,
-		Author:         parsed.Author,
-		SourceLanguage: parsed.Language,
-		TargetLanguage: allowedLanguage(r.FormValue("target_language")),
-		Filename:       header.Filename,
-		SourcePath:     path,
-	})
-	if err != nil {
-		_ = os.Remove(path)
-		httpx.ServerError(w, err, h.cfg)
-		return
-	}
-
-	chapters := make([]models.Chapter, 0, len(parsed.Documents))
-	for index, doc := range parsed.Documents {
-		chapters = append(chapters, models.Chapter{
-			Position:   index + 1,
-			DocPath:    doc.Path,
-			Title:      doc.Title,
-			SourceText: doc.Body,
-		})
-	}
-	if err := h.store.CreateChapters(bookID, chapters); err != nil {
-		httpx.ServerError(w, err, h.cfg)
-		return
-	}
-
-	h.runner.Start(bookID)
-	flash.Set(w, "notice", fmt.Sprintf("EPUB enviado com %d capítulos — tradução em andamento.", len(chapters)), h.cfg.CookieSecure())
-	http.Redirect(w, r, fmt.Sprintf("/books/%d", bookID), http.StatusSeeOther)
+	flash.Set(w, "notice", fmt.Sprintf("EPUB enviado com %d capítulos — tradução em andamento.", book.TotalChapters), h.cfg.CookieSecure())
+	http.Redirect(w, r, fmt.Sprintf("/books/%d", book.ID), http.StatusSeeOther)
 }
 
 func (h *BooksHandler) uploadError(w http.ResponseWriter, r *http.Request, message string) {
@@ -261,22 +197,12 @@ func (h *BooksHandler) Download(w http.ResponseWriter, r *http.Request, id int64
 		httpx.ServerError(w, err, h.cfg)
 		return
 	}
-	translations, err := h.store.ChapterTranslations(id)
+	raw, err := rebuildTranslatedEPUB(h.store, book)
 	if err != nil {
 		httpx.ServerError(w, err, h.cfg)
 		return
 	}
-
-	var buffer bytes.Buffer
-	if err := epub.Rebuild(book.SourcePath, translations, book.TargetLanguage, &buffer); err != nil {
-		httpx.ServerError(w, err, h.cfg)
-		return
-	}
-	w.Header().Set("Content-Type", "application/epub+zip")
-	w.Header().Set("Content-Disposition", fmt.Sprintf(`attachment; filename="%s"`, downloadFilename(book)))
-	if _, err := w.Write(buffer.Bytes()); err != nil {
-		return
-	}
+	writeAttachment(w, "application/epub+zip", downloadFilename(book), raw)
 }
 
 var slugRE = regexp.MustCompile(`[^a-z0-9]+`)

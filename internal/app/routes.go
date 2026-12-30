@@ -10,10 +10,15 @@ import (
 	"github.com/puppe1990/epub-translator/internal/handlers"
 )
 
+// apiPrefix delimita a API JSON autenticada só por Bearer (ADMIN_TOKEN); não
+// registre rotas de sessão sob ele (#364).
+const apiPrefix = "/api/v1/"
+
 func registerRoutes(r *cais.Router, deps Deps, cfg cais.Config) {
 	books := handlers.NewBooksHandler(deps.Views, deps.Store, deps.Runner, deps.Site, deps.Catalog, cfg, deps.BooksDir)
 	settings := handlers.NewSettingsHandler(deps.Views, deps.Store, deps.Site, deps.Catalog, cfg)
 	auth := handlers.NewAuthHandler(deps.Views, deps.Store, deps.Site, cfg)
+	api := handlers.NewAPIHandler(deps.Store, deps.Runner, deps.BooksDir, cfg)
 
 	// O estúdio é privado: tudo abaixo exige sessão; só /login (e /static
 	// e /health, registrados fora daqui) fica público.
@@ -44,6 +49,21 @@ func registerRoutes(r *cais.Router, deps Deps, cfg cais.Config) {
 	r.Post("/settings/active-provider", require(settings.SelectProvider))
 	r.Post("/settings/providers/{slug}", require(settings.SaveProvider))
 	r.Post("/settings/providers/{slug}/activate", require(settings.ActivateProvider))
+
+	// CLI e MCP falam só com Bearer; nada aqui usa cookie de sessão.
+	protect := func(handler http.HandlerFunc) http.HandlerFunc {
+		return middleware.Protect(cfg, handler)
+	}
+	r.Get(apiPrefix+"me", protect(api.Me))
+	r.Get(apiPrefix+"books", protect(api.ListBooks))
+	r.Post(apiPrefix+"books", protect(api.Upload))
+	r.Get(apiPrefix+"books/{id}", protect(cais.IntParam("id", api.ShowBook)))
+	r.Post(apiPrefix+"books/{id}/retry", protect(cais.IntParam("id", api.Retry)))
+	r.Post(apiPrefix+"books/{id}/pause", protect(cais.IntParam("id", api.Pause)))
+	r.Post(apiPrefix+"books/{id}/delete", protect(cais.IntParam("id", api.Delete)))
+	r.Post(apiPrefix+"books/{id}/chapters/{chapterID}/retry", protect(api.RetryChapter))
+	r.Get(apiPrefix+"books/{id}/download", protect(cais.IntParam("id", api.Download)))
+	r.Get(apiPrefix+"books/{id}/pdf", protect(cais.IntParam("id", api.PDF)))
 }
 
 func registerLiveViews(hub *live.Hub, deps Deps) {

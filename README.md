@@ -12,6 +12,25 @@ Envie um EPUB, acompanhe a tradução **capítulo a capítulo** e baixe o arquiv
 - `GET /books/{id}/pdf` — A4 com capa (quando houver) e o texto traduzido (capítulo na fila sai no original)
 - `GET|POST /settings` — endpoint OpenAI-compatível (base URL, modelo e chave); `POST /settings/test` valida na hora
 
+## API JSON (`/api/v1`)
+
+O CLI `epub-translator` e o MCP stdio `epub-translator` (repo `ferramentas/epub-translator-mcp`) falam só com `/api/v1`, autenticados por `Authorization: Bearer $ADMIN_TOKEN` — sem cookie de sessão; o CSRF dispensa Bearer válido. Resposta em envelope: sucesso `{"ok":true,"data":...}`, erro `{"ok":false,"error":{"message":"..."}}`.
+
+| Método | Rota                                            | O quê                                                                                       |
+| ------ | ----------------------------------------------- | ------------------------------------------------------------------------------------------- |
+| GET    | `/api/v1/me`                                    | app e idiomas de destino (`pt-BR`, `en`, `es`, `fr`, `de`, `it`)                            |
+| GET    | `/api/v1/books`                                 | lista resumida; filtro `?status=pending\|translating\|paused\|done\|failed`                 |
+| GET    | `/api/v1/books/{id}`                            | livro + capítulos (metadados, sem os textos)                                                |
+| POST   | `/api/v1/books`                                 | upload multipart `epub` + `target_language` (padrão `pt-BR`); dispara a fila e responde 201 |
+| POST   | `/api/v1/books/{id}/retry`                      | retoma pendentes e falhos                                                                   |
+| POST   | `/api/v1/books/{id}/pause`                      | pausa preservando os capítulos concluídos                                                   |
+| POST   | `/api/v1/books/{id}/delete`                     | apaga livro, capítulos e o EPUB enviado                                                     |
+| POST   | `/api/v1/books/{id}/chapters/{chapterID}/retry` | devolve o capítulo à fila e o traduz em seguida                                             |
+| GET    | `/api/v1/books/{id}/download`                   | EPUB reconstruído com o que já foi traduzido                                                |
+| GET    | `/api/v1/books/{id}/pdf`                        | PDF A4 traduzido                                                                            |
+
+Em produção `ADMIN_TOKEN` é obrigatório (Amarra); em `development` sem token o Bearer também passa. O token é o mesmo do painel do Cleat — não ecoe em log nem em chat.
+
 ## Como funciona
 
 1. **Upload** → `internal/epub.Parse` lê o zip: metadados (título/autor/idioma), documentos XHTML do spine (+ nav) e o miolo de `<body>` de cada um. Cada documento vira um **capítulo** em `chapters` (unidade de chamada e de retry).
