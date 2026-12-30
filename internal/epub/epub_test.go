@@ -156,3 +156,47 @@ func TestRebuild_replacesBodiesAndLanguage(t *testing.T) {
 		t.Errorf("nav deve ficar intacto, body = %q", bodies["OEBPS/nav.xhtml"])
 	}
 }
+
+func TestParse_acceptsSingleQuotedOPFAttributes(t *testing.T) {
+	dir := t.TempDir()
+	target := filepath.Join(dir, "single-quotes.epub")
+	file, err := os.Create(target)
+	if err != nil {
+		t.Fatal(err)
+	}
+	writer := zip.NewWriter(file)
+	write := func(name, content string) {
+		entry, err := writer.Create(name)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if _, err := entry.Write([]byte(content)); err != nil {
+			t.Fatal(err)
+		}
+	}
+	write("mimetype", "application/epub+zip")
+	write("META-INF/container.xml", `<?xml version='1.0'?><container version='1.0' xmlns='urn:oasis:names:tc:opendocument:xmlns:container'><rootfiles><rootfile full-path='content.opf' media-type='application/oebps-package+xml'/></rootfiles></container>`)
+	write("content.opf", `<?xml version='1.0'?><package version='2.0' xmlns='http://www.idpf.org/2007/opf' unique-identifier='pub-id'><metadata xmlns:dc='http://purl.org/dc/elements/1.1/'><dc:title>Livro Aspas Simples</dc:title><dc:creator>Autora</dc:creator><dc:language>en-us</dc:language></metadata><manifest><item id='ch01' href='OEBPS/Text/chapter-1.xhtml' media-type='application/xhtml+xml' /><item id='ch02' href='OEBPS/Text/chapter-2.xhtml' media-type='application/xhtml+xml' /></manifest><spine><itemref idref='ch01' /><itemref idref='ch02' /></spine></package>`)
+	write("OEBPS/Text/chapter-1.xhtml", `<?xml version="1.0"?><html xmlns="http://www.w3.org/1999/xhtml"><head><title>Um</title></head><body><p>Hello one.</p></body></html>`)
+	write("OEBPS/Text/chapter-2.xhtml", `<?xml version="1.0"?><html xmlns="http://www.w3.org/1999/xhtml"><head><title>Dois</title></head><body><p>Hello two.</p></body></html>`)
+	if err := writer.Close(); err != nil {
+		t.Fatal(err)
+	}
+	if err := file.Close(); err != nil {
+		t.Fatal(err)
+	}
+
+	book, err := Parse(target)
+	if err != nil {
+		t.Fatalf("Parse: %v", err)
+	}
+	if book.Title != "Livro Aspas Simples" || book.Author != "Autora" {
+		t.Errorf("metadados = %q / %q", book.Title, book.Author)
+	}
+	if len(book.Documents) != 2 {
+		t.Fatalf("documentos = %d, esperado 2", len(book.Documents))
+	}
+	if book.Documents[0].Path != "OEBPS/Text/chapter-1.xhtml" || book.Documents[1].Path != "OEBPS/Text/chapter-2.xhtml" {
+		t.Errorf("ordem/spine = %q, %q", book.Documents[0].Path, book.Documents[1].Path)
+	}
+}

@@ -14,11 +14,12 @@ import (
 )
 
 var (
-	rootfileRE = regexp.MustCompile(`full-path="([^"]+)"`)
+	rootfileRE = attrRE("full-path")
 	itemRE     = regexp.MustCompile(`<item\s[^>]*>`)
-	idRE       = regexp.MustCompile(`id="([^"]*)"`)
-	hrefRE     = regexp.MustCompile(`href="([^"]*)"`)
-	spineRE    = regexp.MustCompile(`<itemref\s[^>]*idref="([^"]*)"`)
+	idRE       = attrRE("id")
+	hrefRE     = attrRE("href")
+	itemrefRE  = regexp.MustCompile(`<itemref\s[^>]*>`)
+	idrefRE    = attrRE("idref")
 	titleRE    = regexp.MustCompile(`(?s)<title[^>]*>(.*?)</title>`)
 	bodyRE     = regexp.MustCompile(`(?s)<body[^>]*>(.*)</body>`)
 	dcTitleRE  = regexp.MustCompile(`(?s)<dc:title[^>]*>(.*?)</dc:title>`)
@@ -26,6 +27,25 @@ var (
 	dcLangRE   = regexp.MustCompile(`(?s)<dc:language[^>]*>(.*?)</dc:language>`)
 	tagStripRE = regexp.MustCompile(`(?s)<[^>]+>`)
 )
+
+// attrRE aceita aspas duplas ou simples: OPFs de conversores antigos (Manning)
+// usam 'attr' e antes sumiam com todos os documentos do spine.
+func attrRE(name string) *regexp.Regexp {
+	return regexp.MustCompile(`(?:^|\s)` + regexp.QuoteMeta(name) + `\s*=\s*(?:"([^"]*)"|'([^']*)')`)
+}
+
+func attrValue(re *regexp.Regexp, content string) string {
+	match := re.FindStringSubmatch(content)
+	if match == nil {
+		return ""
+	}
+	for _, group := range match[1:] {
+		if group != "" {
+			return group
+		}
+	}
+	return ""
+}
 
 // Document é um arquivo XHTML do EPUB que pode ser traduzido.
 type Document struct {
@@ -79,8 +99,8 @@ func Parse(srcPath string) (Book, error) {
 		base = ""
 	}
 
-	for _, idref := range spineRE.FindAllStringSubmatch(opf, -1) {
-		doc, err := loadDocument(files, joinPath(base, manifest[idref[1]]))
+	for _, ref := range itemrefRE.FindAllString(opf, -1) {
+		doc, err := loadDocument(files, joinPath(base, manifest[attrValue(idrefRE, ref)]))
 		if err == nil {
 			book.Documents = append(book.Documents, doc)
 		}
@@ -130,8 +150,8 @@ func findOPF(files map[string]*zip.File) (string, error) {
 	if ok {
 		content, err := readFile(container)
 		if err == nil {
-			if match := rootfileRE.FindStringSubmatch(content); match != nil {
-				return match[1], nil
+			if path := attrValue(rootfileRE, content); path != "" {
+				return path, nil
 			}
 		}
 	}
@@ -146,7 +166,7 @@ func findOPF(files map[string]*zip.File) (string, error) {
 func manifestHrefs(opf string) map[string]string {
 	hrefs := map[string]string{}
 	for _, item := range itemRE.FindAllString(opf, -1) {
-		id, href := firstGroup(idRE, item), firstGroup(hrefRE, item)
+		id, href := attrValue(idRE, item), attrValue(hrefRE, item)
 		if id != "" && href != "" {
 			hrefs[id] = href
 		}
