@@ -215,54 +215,147 @@ func joinPath(base, href string) string {
 	return base + "/" + href
 }
 
+// rewritePlan reúne o que o rebuild troca num zip: entradas existentes
+// sobrescritas (OPF, capa, página de capa) e arquivos novos (capa adicionada).
+type rewritePlan struct {
+	overrides map[string][]byte
+	additions []zipAddition
+}
+
+type zipAddition struct {
+	name string
+	data []byte
+}
+
 // Rebuild escreve um novo epub com os corpos traduzidos (mapa path→body) e o
 // dc:language atualizado. Documentos sem tradução saem inalterados; demais
 // arquivos são copiados como estão.
 func Rebuild(srcPath string, translations map[string]string, language string, out io.Writer) error {
-	reader, err := zip.OpenReader(srcPath)
+	reader, files, err := openZip(srcPath)
 	if err != nil {
-		return fmt.Errorf("abrir epub: %w", err)
+		return err
 	}
 	defer func() { _ = reader.Close() }()
-
-	files := map[string]*zip.File{}
-	for _, file := range reader.File {
-		files[file.Name] = file
+	plan, err := planLanguage(files, language)
+	if err != nil {
+		return err
 	}
-	opfPath, _ := findOPF(files)
+	return writeRebuiltEPUB(reader, plan, translations, out)
+}
 
+func planLanguage(files map[string]*zip.File, language string) (rewritePlan, error) {
+	plan := rewritePlan{overrides: map[string][]byte{}}
+	if language == "" {
+		return plan, nil
+	}
+	opfPath, err := findOPF(files)
+	if err != nil {
+		return plan, nil
+	}
+	opf, err := readFile(files[opfPath])
+	if err != nil {
+		return plan, err
+	}
+	plan.overrides[opfPath] = []byte(replaceLanguage(opf, language))
+	return plan, nil
+}
+
+func applyLanguageToPlan(files map[string]*zip.File, plan *rewritePlan, language string) error {
+	if language == "" {
+		return nil
+	}
+	opfPath, err := findOPF(files)
+	if err != nil {
+		return nil
+	}
+	if current, ok := plan.overrides[opfPath]; ok {
+		plan.overrides[opfPath] = []byte(replaceLanguage(string(current), language))
+		return nil
+	}
+	opf, err := readFile(files[opfPath])
+	if err != nil {
+		return err
+	}
+	plan.overrides[opfPath] = []byte(replaceLanguage(opf, language))
+	return nil
+}
+
+func writeRebuiltEPUB(reader *zip.ReadCloser, plan rewritePlan, translations map[string]string, out io.Writer) error {
 	writer := zip.NewWriter(out)
 	for _, file := range reader.File {
+		if err := writeRebuiltEntry(writer, file, plan.overrides, translations); err != nil {
+			return err
+		}
+	}
+	for _, addition := range plan.additions {
+		entry, err := writer.Create(addition.name)
+		if err != nil {
+			return fmt.Errorf("criar %s: %w", addition.name, err)
+		}
+		if _, err := entry.Write(addition.data); err != nil {
+			return fmt.Errorf("escrever %s: %w", addition.name, err)
+		}
+	}
+	return writer.Close()
+}
+
+func writeRebuiltEntry(writer *zip.Writer, file *zip.File, overrides map[string][]byte, translations map[string]string) error {
+	if file.Name == "mimetype" {
+		return writeMimetypeEntry(writer, file)
+	}
+	if data, ok := overrides[file.Name]; ok {
+		return writeZipBytes(writer, file.Name, data)
+	}
+	if translation := translations[file.Name]; translation != "" {
 		content, err := readFile(file)
 		if err != nil {
 			return err
 		}
-		switch {
-		case file.Name == "mimetype":
-			// O mimetype precisa ser a primeira entrada e sem compressão.
-			header := &zip.FileHeader{Name: "mimetype", Method: zip.Store}
-			entry, err := writer.CreateHeader(header)
-			if err != nil {
-				return err
-			}
-			if _, err := entry.Write([]byte(content)); err != nil {
-				return err
-			}
-			continue
-		case file.Name == opfPath && language != "":
-			content = replaceLanguage(content, language)
-		case translations[file.Name] != "":
-			content = replaceBody(content, translations[file.Name])
-		}
-		entry, err := writer.Create(file.Name)
-		if err != nil {
-			return err
-		}
-		if _, err := entry.Write([]byte(content)); err != nil {
-			return err
-		}
+		return writeZipBytes(writer, file.Name, []byte(replaceBody(content, translation)))
 	}
-	return writer.Close()
+	return copyZipFile(writer, file)
+}
+
+func writeMimetypeEntry(writer *zip.Writer, file *zip.File) error {
+	content, err := readFile(file)
+	if err != nil {
+		return err
+	}
+	// O mimetype precisa ser a primeira entrada e sem compressão.
+	header := &zip.FileHeader{Name: "mimetype", Method: zip.Store}
+	entry, err := writer.CreateHeader(header)
+	if err != nil {
+		return err
+	}
+	_, err = entry.Write([]byte(content))
+	return err
+}
+
+func writeZipBytes(writer *zip.Writer, name string, data []byte) error {
+	entry, err := writer.Create(name)
+	if err != nil {
+		return fmt.Errorf("criar %s: %w", name, err)
+	}
+	if _, err := entry.Write(data); err != nil {
+		return fmt.Errorf("escrever %s: %w", name, err)
+	}
+	return nil
+}
+
+func copyZipFile(writer *zip.Writer, file *zip.File) error {
+	handle, err := file.Open()
+	if err != nil {
+		return fmt.Errorf("abrir %s: %w", file.Name, err)
+	}
+	defer func() { _ = handle.Close() }()
+	entry, err := writer.Create(file.Name)
+	if err != nil {
+		return fmt.Errorf("criar %s: %w", file.Name, err)
+	}
+	if _, err := io.Copy(entry, handle); err != nil {
+		return fmt.Errorf("copiar %s: %w", file.Name, err)
+	}
+	return nil
 }
 
 func replaceBody(content, translation string) string {

@@ -2,7 +2,24 @@
 <section class="book-page">
   <a href="/" class="back-link">← Voltar à biblioteca</a>
   <header class="book-heading">
-    {{ if .Book.HasCover }}<div class="detail-cover has-cover"><img src="/books/{{ .Book.ID }}/cover?v=pt" alt="Capa de {{ .Book.Title }}" /></div>{{ else }}<div class="detail-cover" aria-hidden="true">{{ template "icon_book" . }}<span>{{ .Book.SourceLanguage }} → {{ .Book.TargetLanguage }}</span><small>EPUB</small></div>{{ end }}
+    <div class="book-cover-column" amarra-hook="dialog">
+      {{ if .Book.HasCover }}<div class="detail-cover has-cover"><img src="/books/{{ .Book.ID }}/cover?v={{ .Book.CoverVersion }}" alt="Capa de {{ .Book.Title }}" /></div>{{ else }}<div class="detail-cover" aria-hidden="true">{{ template "icon_book" . }}<span>{{ .Book.SourceLanguage }} → {{ .Book.TargetLanguage }}</span><small>EPUB</small></div>{{ end }}
+      <button type="button" class="book-cover-upload" data-amarra-dialog-open>Subir nova capa</button>
+      <dialog data-amarra-dialog-target class="confirm-dialog cover-dialog" aria-labelledby="cover-dialog-title">
+        <form action="/books/{{ .Book.ID }}/cover" method="post" enctype="multipart/form-data">
+          {{ csrfField .CSRFToken }}
+          <p class="eyebrow">NOVA CAPA</p>
+          <h2 id="cover-dialog-title">Escolha uma imagem</h2>
+          <p>JPG ou PNG, até 8 MB. A nova capa substitui a atual na estante, no EPUB e no PDF.</p>
+          <label for="book-cover-file" class="cover-file-label">Imagem da capa</label>
+          <input id="book-cover-file" class="cover-file-input" type="file" name="cover" accept="image/jpeg,image/png" required />
+          <div class="confirm-dialog-actions">
+            <button type="button" class="button button-secondary" data-amarra-dialog-close>Cancelar</button>
+            <button type="submit" class="button button-primary">Salvar capa</button>
+          </div>
+        </form>
+      </dialog>
+    </div>
     <div class="book-heading-text"><p class="eyebrow">SEU LIVRO EM TRADUÇÃO</p><h1>{{ .Book.Title }}</h1><p>{{ if .Book.Author }}{{ .Book.Author }}{{ else }}Autor não informado{{ end }}</p><span class="filename">{{ .Book.Filename }}</span></div>
   </header>
   <div class="book-toolbar">

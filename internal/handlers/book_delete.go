@@ -36,6 +36,7 @@ func (h *BooksHandler) Delete(w http.ResponseWriter, r *http.Request, id int64) 
 		return
 	}
 	removeStoredEPUB(h.booksDir, book.SourcePath)
+	removeCustomCover(h.booksDir, id)
 	flash.Set(w, "notice", "Tradução excluída.", h.cfg.CookieSecure())
 	http.Redirect(w, r, "/", http.StatusSeeOther)
 }
