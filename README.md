@@ -10,6 +10,7 @@ Envie um EPUB, acompanhe a tradução **capítulo a capítulo** e baixe o arquiv
 - `GET /books/{id}/chapters/{cid}/preview` — original e tradução lado a lado (página completa; header `X-Chapter-Preview: dialog` devolve só o spread da modal)
 - `GET /books/{id}/download` — reconstrói o EPUB com os capítulos já traduzidos (o que faltar sai no idioma original)
 - `GET /books/{id}/pdf` — A4 com capa (quando houver) e o texto traduzido (capítulo na fila sai no original)
+- `POST /books/{id}/cover` — envia uma nova capa (multipart `cover`, JPG/PNG até 8 MB); substitui a capa na estante, no EPUB traduzido e no PDF
 - `GET|POST /settings` — endpoint OpenAI-compatível (base URL, modelo e chave); `POST /settings/test` valida na hora
 
 ## API JSON (`/api/v1`)
@@ -36,7 +37,7 @@ Em produção `ADMIN_TOKEN` é obrigatório (Amarra); em `development` sem token
 1. **Upload** → `internal/epub.Parse` lê o zip: metadados (título/autor/idioma), documentos XHTML do spine (+ nav) e o miolo de `<body>` de cada um. Cada documento vira um **capítulo** em `chapters` (unidade de chamada e de retry).
 2. **Tradução** → `internal/pipeline.Runner` processa a fila (pendentes + falhos, em ordem) em um goroutine por livro; cada capítulo é gravado como `running → done|failed` (com `attempts` e a mensagem de erro). Restart/deploy devolve `running` para a fila e retoma os livros que estavam traduzindo; pausados e “na fila” ficam como estão.
 3. **Validação** → `internal/translate.ValidateBody` só aceita resposta com as mesmas tags (sequência normalizada), texto realmente traduzido, tamanho plausível e sem preâmbulo; falhou? o `Service` retenta com um lembrete (3 tentativas), depois marca o capítulo como `failed`.
-4. **Download** → `internal/epub.Rebuild` copia o zip original trocando apenas o miolo de `<body>` dos capítulos traduzidos e o `dc:language` do OPF; o resto (CSS, imagens, nav) passa intacto. O PDF (`internal/export`) usa a mesma escolha de corpo, com Source Serif 4 embutida. Os dois arquivos são montados a partir do banco na hora do download.
+4. **Download** → `internal/epub.Rebuild` copia o zip original trocando apenas o miolo de `<body>` dos capítulos traduzidos e o `dc:language` do OPF; o resto (CSS, imagens, nav) passa intacto. Com uma capa nova, `RebuildWithCover` troca a imagem existente (convertendo JPEG/PNG quando preciso) ou adiciona o item de capa ao OPF. O PDF (`internal/export`) usa a mesma escolha de corpo e capa personalizada, com Source Serif 4 embutida. Os dois arquivos são montados a partir do banco na hora do download.
 
 Na página do livro, **Pausar** interrompe a requisição atual e salva o estado **Pausado**. O capítulo interrompido estaciona como **Pausado** (não fica em Na fila) e não conta como falha. **Retomar tradução** devolve os pausados à fila e continua pelos pendentes e falhos; os concluídos permanecem intactos. A pausa sobrevive ao reinício do servidor, e os controles acompanham o estado ao vivo por SSE.
 

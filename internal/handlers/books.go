@@ -46,7 +46,7 @@ func (h *BooksHandler) Index(w http.ResponseWriter, r *http.Request) {
 		httpx.ServerError(w, err, h.cfg)
 		return
 	}
-	h.renderHome(w, r, bookViewsWithCovers(books), "", http.StatusOK)
+	h.renderHome(w, r, h.bookViewsWithCovers(books), "", http.StatusOK)
 }
 
 func (h *BooksHandler) renderHome(w http.ResponseWriter, r *http.Request, books []bookView, errMsg string, status int) {
@@ -100,7 +100,7 @@ func (h *BooksHandler) uploadError(w http.ResponseWriter, r *http.Request, messa
 		httpx.ServerError(w, err, h.cfg)
 		return
 	}
-	h.renderHome(w, r, bookViewsWithCovers(books), message, http.StatusUnprocessableEntity)
+	h.renderHome(w, r, h.bookViewsWithCovers(books), message, http.StatusUnprocessableEntity)
 }
 
 func allowedLanguage(requested string) string {
@@ -142,7 +142,7 @@ func (h *BooksHandler) Show(w http.ResponseWriter, r *http.Request, id int64) {
 	writeView(w, r, h.views, h.cfg, "app", "book", amarraData(r, h.site, map[string]any{
 		"Title":           book.Title,
 		"ActiveNav":       "home",
-		"Book":            withCoverInfo(newBookView(book)),
+		"Book":            h.withCoverInfo(newBookView(book)),
 		"FilterQuery":     filter.query(),
 		"ProgressHTML":    template.HTML(progress),
 		"ChapterListHTML": template.HTML(list),
@@ -197,7 +197,7 @@ func (h *BooksHandler) Download(w http.ResponseWriter, r *http.Request, id int64
 		httpx.ServerError(w, err, h.cfg)
 		return
 	}
-	raw, err := rebuildTranslatedEPUB(h.store, book)
+	raw, err := rebuildTranslatedEPUB(h.store, book, h.booksDir)
 	if err != nil {
 		httpx.ServerError(w, err, h.cfg)
 		return

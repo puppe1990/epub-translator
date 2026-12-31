@@ -44,6 +44,81 @@
   object-fit: cover;
   display: block;
 }
+.book-cover-column {
+  display: grid;
+  gap: 8px;
+  width: 105px;
+  flex-shrink: 0;
+  align-self: center;
+  justify-items: stretch;
+}
+.book-cover-column .detail-cover {
+  width: 100%;
+}
+.book-cover-upload {
+  min-height: 28px;
+  padding: 5px 8px;
+  border: 1px solid var(--line);
+  border-radius: 5px;
+  background: var(--surface);
+  color: var(--muted);
+  font-size: 9px;
+  font-weight: 600;
+  line-height: 1.25;
+  letter-spacing: 0.02em;
+  cursor: pointer;
+}
+.book-cover-upload:hover {
+  color: rgb(var(--amarra-foam));
+  border-color: rgb(var(--amarra-copper) / 0.45);
+  background: var(--accent-soft);
+}
+.cover-dialog form {
+  display: grid;
+  gap: 12px;
+  padding: 18px 22px 0;
+}
+.cover-dialog .eyebrow {
+  margin: 0;
+  padding: 0;
+}
+.cover-dialog h2 {
+  margin: 0;
+}
+.cover-dialog form > p:not(.eyebrow) {
+  margin: 0;
+  color: var(--muted);
+  font-size: 13px;
+  line-height: 1.55;
+}
+.cover-dialog .confirm-dialog-actions {
+  padding: 4px 0 22px;
+}
+.cover-file-label {
+  color: rgb(var(--amarra-foam));
+  font-size: 11px;
+  font-weight: 550;
+}
+.cover-file-input {
+  width: 100%;
+  min-width: 0;
+  border: 1px solid var(--line);
+  border-radius: 6px;
+  background: rgb(var(--amarra-ink) / 0.5);
+  color: rgb(var(--amarra-foam));
+  font-size: 12px;
+  padding: 9px 10px;
+}
+.cover-file-input::file-selector-button {
+  margin-right: 10px;
+  padding: 5px 9px;
+  border: 1px solid var(--line);
+  border-radius: 5px;
+  background: var(--surface);
+  color: rgb(var(--amarra-foam));
+  font-size: 11px;
+  cursor: pointer;
+}
 .book-heading-text {
   min-width: 0;
 }
@@ -94,6 +169,16 @@
   display: flex;
   gap: 10px;
   flex-wrap: wrap;
+}
+@media (max-width: 760px) {
+  .book-cover-column {
+    width: 65px;
+    gap: 6px;
+  }
+  .book-cover-upload {
+    padding: 4px 3px;
+    font-size: 8px;
+  }
 }
 .confirm-dialog {
   width: min(420px, calc(100vw - 32px));

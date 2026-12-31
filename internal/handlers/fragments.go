@@ -12,11 +12,12 @@ import (
 // bookView é o livro já com rótulos e percentual para os templates.
 type bookView struct {
 	models.Book
-	Percent     int
-	StatusLabel string
-	ChipClass   string
-	HasPending  bool
-	HasCover    bool
+	Percent      int
+	StatusLabel  string
+	ChipClass    string
+	HasPending   bool
+	HasCover     bool
+	CoverVersion string
 }
 
 func newBookView(book models.Book) bookView {

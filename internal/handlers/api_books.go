@@ -95,6 +95,7 @@ func (h *APIHandler) Delete(w http.ResponseWriter, r *http.Request, id int64) {
 		return
 	}
 	removeStoredEPUB(h.booksDir, book.SourcePath)
+	removeCustomCover(h.booksDir, id)
 	writeAPIData(w, http.StatusOK, map[string]any{"book_id": id, "deleted": true})
 }
 

@@ -9,7 +9,7 @@ func (h *APIHandler) Download(w http.ResponseWriter, r *http.Request, id int64) 
 	if !ok {
 		return
 	}
-	raw, err := rebuildTranslatedEPUB(h.store, book)
+	raw, err := rebuildTranslatedEPUB(h.store, book, h.booksDir)
 	if err != nil {
 		h.serverError(w, err)
 		return
@@ -22,7 +22,7 @@ func (h *APIHandler) PDF(w http.ResponseWriter, r *http.Request, id int64) {
 	if !ok {
 		return
 	}
-	raw, err := buildTranslatedPDF(h.store, book)
+	raw, err := buildTranslatedPDF(h.store, book, h.booksDir)
 	if err != nil {
 		h.serverError(w, err)
 		return

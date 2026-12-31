@@ -7,7 +7,6 @@ import (
 
 	"github.com/puppe1990/amarra-cais/pkg/cais/httpx"
 
-	"github.com/puppe1990/epub-translator/internal/epub"
 	"github.com/puppe1990/epub-translator/internal/export"
 	"github.com/puppe1990/epub-translator/internal/models"
 	"github.com/puppe1990/epub-translator/internal/store"
@@ -25,7 +24,7 @@ func (h *BooksHandler) PDF(w http.ResponseWriter, r *http.Request, id int64) {
 		httpx.ServerError(w, err, h.cfg)
 		return
 	}
-	raw, err := buildTranslatedPDF(h.store, book)
+	raw, err := buildTranslatedPDF(h.store, book, h.booksDir)
 	if err != nil {
 		httpx.ServerError(w, err, h.cfg)
 		return
@@ -33,12 +32,12 @@ func (h *BooksHandler) PDF(w http.ResponseWriter, r *http.Request, id int64) {
 	writeAttachment(w, "application/pdf", pdfFilename(book), raw)
 }
 
-func buildTranslatedPDF(s store.Store, book models.Book) ([]byte, error) {
+func buildTranslatedPDF(s store.Store, book models.Book, booksDir string) ([]byte, error) {
 	chapters, err := s.ListChapterBodies(book.ID)
 	if err != nil {
 		return nil, err
 	}
-	cover, mime, err := epub.Cover(book.SourcePath)
+	cover, mime, err := bookCoverForExport(booksDir, book)
 	if err != nil {
 		cover, mime = nil, ""
 	}
